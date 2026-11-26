@@ -1,0 +1,11 @@
+Set 'acid-rave' is performed, not sampled per key: Klonk forwards your typing to
+performer/techno.html, the live groovebox in an AudioWorklet. Its drums play the
+sampled 'electronic' kit (pattern.txt's "kit :" line) rendered by tools/build_drums.py
+with FluidSynth from GeneralUser GS v2.0.3 by S. Christian Collins; the bass and
+risers stay synthesized.
+
+The groove is this folder's pattern.txt — a warehouse acid line at 132-140 BPM:
+four kicks, driving sixteenth hats, and a sixteenth-note bass riff with octave
+jumps. Hold any key to open the bass filter and make the line squelch. A sentence
+is a build and Return is the drop, exactly as in techno-build; edit the groove in
+Settings > Groove pattern.

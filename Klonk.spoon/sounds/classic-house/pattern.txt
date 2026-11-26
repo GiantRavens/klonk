@@ -1,0 +1,16 @@
+# classic-house groove: one bar per line, Tidal-style mini-notation.
+# The number is how many keystrokes into a sentence the line joins.
+# Period or Return drops into two bars of every line at once.
+bpm : 118 124
+bass : synbass
+lead : piano
+kit : electronic
+swing : 54
+0  : bd*4
+4  : [~ oh]*4
+8  : ~ cp ~ cp^
+14 : [hh hh_ hh? hh_]*4
+18 : [~ <a2 a2 e2 g2>]*4
+24 : [~ ~ ~ rim] [~ ~ ~ ~] [~ rim ~ ~] [~ ~ ~ ~]
+26 : [~ ~ a3 ~] [~ c4 ~ ~] [a3 ~ ~ e4] [~ ~ d4 c4]
+26 : [~ ~ e3 ~] [~ e3 ~ ~] [c3 ~ ~ g3] [~ ~ f3 e3]

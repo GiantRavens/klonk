@@ -1,0 +1,15 @@
+# dub-techno groove: one bar per line, Tidal-style mini-notation.
+# The number is how many keystrokes into a sentence the line joins.
+# Techno at half throttle: four kicks, deep chords, and a lot of space.
+# Hold a key to open the filter and let the chords bloom.
+# Period or Return drops into two bars of every line at once.
+bpm : 104 114
+bass : stab
+kit : electronic
+swing : 52
+0  : bd*4
+6  : [~ hh_]*4
+12 : ~ ~ cp ~
+16 : [~ a2 ~ ~] [~ ~ ~ a2] [~ c3 ~ ~] [~ ~ g2 ~]
+22 : [~ ~ sh ~]*4
+28 : [~ ~ ~ rim?] [~ ~ ~ ~] [~ rim? ~ ~] [~ ~ ~ oh?]

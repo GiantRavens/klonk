@@ -106,4 +106,95 @@ const breakBar = c.bar + 1;
 fired = record(c, 2);
 same(count(fired, breakBar, 'bd'), 0, 'a comma break drops the kick for a bar');
 same(count(fired, breakBar, 'cb'), 2, 'the break keeps the rest of the groove');
+
+// A program's bpm directive moves the whole tempo range (block-party breaks live
+// at 90-104, not in the techno band), and clearing the program restores both the
+// default groove and the default band.
+const b = new Proc();
+const slow = globalThis.Mini.parseProgram('bpm : 90 104\n0 : bd ~ ~ bd');
+b.message({ type: 'program', lines: slow.lines, bpm: slow.bpm });
+let bms = 0;
+for (let i = 1; i <= 12; i++) { bms += 120; b.message({ type: 'key', ms: bms }); }   // fast typing -> top of the range
+b.message({ type: 'status' });
+truthy(last.bpm >= 90 && last.bpm <= 104, `bpm directive holds the tempo in 90-104 (got ${last.bpm})`);
+for (let i = 1; i <= 8; i++) { bms += 700; b.message({ type: 'key', ms: bms }); }    // slow typing -> bottom of the range
+const lo = b.target;
+truthy(lo >= 90 && lo <= 97, `slow typing sinks toward the low end (target ${lo.toFixed(1)})`);
+b.message({ type: 'program', lines: null, bpm: null });
+truthy(b.bpmLo === 118 && b.bpmHi === 128, 'an empty program restores the default band');
+b.message({ type: 'key', ms: bms += 200 });
+fired = record(b, 1.2);
+same(count(fired, b.bar, 'bd') > 0 || fired.some((e) => e.v === 'bd'), true, 'an empty program restores the default kicks');
+
+// Swing delays every other sixteenth; accents raise a voice's velocity; the
+// classic feel turns off humanize, pan, and room so techno-build stays exact.
+const w = new Proc();
+const swung = globalThis.Mini.parseProgram('swing : 66\nfeel : classic\n0 : [~ hh ~ ~] ~ ~ ~');
+w.message({ type: 'program', lines: swung.lines, bpm: swung.bpm, swing: swung.swing, feel: swung.feel });
+w.message({ type: 'key', ms: 100 });
+{
+    const L = new Float32Array(128), R = new Float32Array(128);
+    w.process([], [[L, R]]);                                    // first block lays out the bar
+}
+const hhAt = w.queue.concat([{ v: 'none' }]).find((q) => q.v === 'hh');
+truthy(hhAt, 'swung hat queued');
+const sixteenths = hhAt.at / w.samplesPerStep();
+truthy(Math.abs(sixteenths - 1.32) < 0.05, `swing 66 lands the off-sixteenth at 1.32 (got ${sixteenths.toFixed(2)})`);
+
+const a = new Proc();
+const acc = globalThis.Mini.parseProgram('feel : classic\n0 : bd^*1');
+a.message({ type: 'program', lines: acc.lines, bpm: null, swing: null, feel: acc.feel });
+a.fire('bd', 1.35);
+truthy(a.voices[0].o.vel > 1.2, `accent raises the kick velocity (got ${a.voices[0].o.vel.toFixed(2)})`);
+truthy(Math.abs(a.voices[0].gl - a.voices[0].gr) < 1e-9, 'classic feel stays centered');
+same(a.voices[0].send, 0, 'classic feel sends nothing to the room');
+a.message({ type: 'program', lines: acc.lines, bpm: null, swing: null, feel: 'modern' });
+a.fire('cp', 1);
+truthy(a.voices[1].send > 0, 'modern feel sends claps to the room');
+
+// A sampled kit (the "kit :" directive plus a delivered bank) voices the drums;
+// a missing kit or drum falls back to the synthesized voice; bass stays synth.
+const k = new Proc();
+const kitProg = globalThis.Mini.parseProgram('kit : power\n0 : bd a1');
+k.message({ type: 'bank', rate: 44100, kits: { power: { bd: { n: new Float32Array(256).fill(0.5) } } } });
+k.message({ type: 'program', lines: kitProg.lines, bpm: null, swing: null, feel: 'classic', kit: kitProg.kit });
+k.fire('bd', 1);
+truthy(k.voices[0].o.d instanceof Float32Array, 'kit drum plays the sample');
+same(k.duck, 1, 'a sampled kick still pumps the sidechain');
+k.fire('sd', 1);
+truthy(k.voices[1].o.f !== undefined, 'a drum the kit lacks falls back to synthesis');
+k.fire('a1', 1);
+same(k.bassVoices.length, 1, 'bass notes stay synthesized under a kit');
+k.message({ type: 'program', lines: kitProg.lines, bpm: null, swing: null, feel: 'classic', kit: 'missing-kit' });
+k.fire('bd', 1);
+truthy(!(k.voices[2].o.d instanceof Float32Array), 'an unknown kit falls back to synthesis');
+
+// Sampled bass: the "bass :" directive plays the nearest rendered note repitched,
+// through the same ducked path; no directive keeps the synth squelch bass.
+const sb = new Proc();
+sb.message({ type: 'bank', rate: 44100, kits: {}, basses: { fingered: { 40: new Float32Array(512).fill(0.4), 42: new Float32Array(512).fill(0.4) } } });
+sb.message({ type: 'program', lines: kitProg.lines, bpm: null, swing: null, feel: 'classic', kit: null, bass: 'fingered' });
+sb.fire('e2', 1);                                              // e2 = MIDI 40, exact grid note
+truthy(sb.bassVoices[0].d instanceof Float32Array, 'sampled bass plays from the bank');
+truthy(Math.abs(sb.bassVoices[0].rate - 1) < 1e-9, 'an exact grid note plays unpitched');
+sb.fire('f2', 1);                                              // MIDI 41 -> nearest grid note is 42
+truthy(Math.abs(sb.bassVoices[1].rate - Math.pow(2, -1 / 12)) < 1e-9, 'a between note repitches from its neighbor');
+sb.message({ type: 'program', lines: kitProg.lines, bpm: null, swing: null, feel: 'classic', kit: null, bass: null });
+sb.fire('e2', 1);
+truthy(!(sb.bassVoices[2].d instanceof Float32Array), 'no bass directive keeps the synth bass');
+sb.message({ type: 'program', lines: kitProg.lines, bpm: null, swing: null, feel: 'classic', kit: null, bass: 'stab' });
+const before = sb.bassVoices.length;
+sb.fire('a2', 1);
+same(sb.bassVoices.length - before, 2, 'a stab fires root and fifth');
+truthy(Math.abs(sb.bassVoices[before + 1].hz / sb.bassVoices[before].hz - 1.5) < 1e-9, 'the second stab partial is a fifth up');
+// A lead instrument: with "lead :" set, c3 and up plays the sampled lead
+// (a pattern voice, not a bass voice); below c3 stays on the bass path.
+const ld = new Proc();
+ld.message({ type: 'bank', rate: 44100, kits: {}, basses: {}, leads: { piano: { 57: new Float32Array(256).fill(0.3) } } });
+ld.message({ type: 'program', lines: kitProg.lines, bpm: null, swing: null, feel: 'classic', kit: null, bass: null, lead: 'piano' });
+ld.fire('a3', 1);                                              // a3 = MIDI 57, on the grid
+truthy(ld.voices.length === 1 && ld.voices[0].o.d instanceof Float32Array, 'lead notes play the sampled instrument');
+same(ld.bassVoices.length, 0, 'a lead note is not a bass voice');
+ld.fire('a2', 1);
+same(ld.bassVoices.length, 1, 'below c3 stays on the bass');
 console.log(`techno tests: ${checks} passed`);

@@ -1,0 +1,11 @@
+Set 'block-party' is performed, not sampled per key: Klonk forwards your typing to
+performer/techno.html, the live groovebox in an AudioWorklet. Its drums play the
+sampled 'power' kit (pattern.txt's "kit :" line) rendered by tools/build_drums.py
+with FluidSynth from GeneralUser GS v2.0.3 by S. Christian Collins; the bass line plays
+sampled notes from the same soundfont; risers stay synthesized.
+
+The groove is this folder's pattern.txt — old-school DJ breaks at 90-104 BPM:
+a boom-bap kick, backbeat snare, riding hats, crowd claps, and a funk bass line.
+Backspace scratches (it always did, but here it belongs). A sentence is a build and
+Return is the drop, exactly as in techno-build; edit the groove in Settings >
+Groove pattern.

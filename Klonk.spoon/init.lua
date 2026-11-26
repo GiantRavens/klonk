@@ -121,7 +121,7 @@ local KEYFILE = { [49] = "space", [36] = "enter", [51] = "backspace" }
 -- Generic pools bucketed by filename stem. The keyboard uses down/up; the mouse
 -- uses click / clickup / rightclick / scroll — each falling back to a key pool
 -- (see the play() chains in :start()), so a set needs zero new files to click.
-local GENERIC = { up = true, down = true, click = true, clickup = true,
+local GENERIC = { up = true, down = true, hold = true, click = true, clickup = true,
                   rightclick = true, scroll = true }
 -- Renamed sets keep saved selections and recents. Retired sets (console,
 -- crystal) have no successor and fall back to the first available set.
@@ -151,7 +151,6 @@ local SET_LIST = {
   -- Interactive moods (music that follows your typing)
   { "film-score",              "Film score",               "an action theme that builds to the hit" },
   { "orchestra-build",         "Orchestra build",          "strings and brass swell to a cadence" },
-  { "techno-build",            "Techno build",             "a dance groove that builds as you type" },
   { "the-quest",               "The Quest",                "a video-game quest choir and drums" },
   { "khoomei",                 "Khoomei",                  "Tuvan throat singing on the steppe" },
   { "live-chant",              "Live chant",               "Gregorian chant, a syllable per key" },
@@ -166,12 +165,25 @@ local SET_LIST = {
   { "hard-drive-music-box",    "Hard-drive music box",     "Brahms' lullaby, wound by hand" },
   { "bagpipe",                 "Bagpipe",                  "Scotland the Brave over the drones" },
   { "gregorian",               "Gregorian",                "choir notes over an organum drone" },
+  -- DJ booth (Tidal-pattern grooveboxes; each groove is editable in Settings)
+  { "techno-build",            "Techno build",             "a dance groove that builds as you type" },
+  { "classic-house",           "Classic house",            "four on the floor, claps on the two and four" },
+  { "block-party",             "Block party",              "old-school DJ breaks and funk bass" },
+  { "reggaeton",               "Reggaetón",                "a laid-back dembow riddim" },
+  { "dub-techno",              "Dub techno",               "techno at half throttle, deep and spacious" },
+  { "big-beat",                "Big beat",                 "breakbeat bangers, drums mixed like weapons" },
+  { "acid-rave",               "Acid rave",                "a squelching acid line at rave tempo" },
   -- Fun sounds
   { "thock",                   "Thock",                    "creamy synthesized keyboard" },
   { "telegraph",               "Telegraph",                "a recorded telegraph sounder" },
   { "ping-pong",               "Ping-pong",                "a table-tennis rally" },
   { "tennis",                  "Tennis",                   "racket and ball" },
-  { "star-voyage",             "Star voyage",              "a starship console you can play" },
+  { "cinematic-starship",      "Cinematic starship",       "layered VFX: metal, force-fields, engines" },
+  { "tidepool",                "Tidepool",                 "close water, wet stone, and shore texture" },
+  { "forest-floor",            "Forest floor",             "birdsong and small woodland texture" },
+  { "nasa-telemetry",          "NASA telemetry",           "real Artemis mission radio texture" },
+  { "apollo-control",          "Apollo mission control",   "historic NASA radio and launch texture" },
+  { "star-voyage",             "Star voyage (legacy)",     "a personal-library console experiment" },
   { "scratchy-quill",          "Scratchy quill",           "a quill scratching on paper" },
   { "spark",                   "Spark",                    "electric sparks" },
   { "splash",                  "Splash",                   "water splashes" },
@@ -262,6 +274,7 @@ end
 local CATEGORIES = {   -- menu and settings order
   { key = "keyboard",    label = "Recorded keyboards"     },
   { key = "interactive", label = "Interactive moods"      },   -- music that morphs with your typing
+  { key = "groovebox",   label = "DJ booth"               },   -- Tidal-pattern grooveboxes with editable grooves
   { key = "themed",      label = "Fun sounds"             },
   { key = "environment", label = "Environments"           },
   { key = "percussive",  label = "Percussive objects"     },
@@ -317,6 +330,8 @@ function obj:_load(name)
   self:_rememberRecent("_recentSets", "klonk.recentsets", name)
   self._pool, self._sustainPath = {}, nil
   local dir = self:_setDir(name)
+  self._responsiveTexture = dir and hs.fs.attributes(dir .. "/responsive") ~= nil or false
+  self._keyPressed = {}
   if dir then self._pool, self._sustainPath = self:_poolFor(dir) end
   local kind = self:_performerKind(dir)
   if kind then
@@ -336,7 +351,10 @@ function obj:_clickSource()
   end
   if playable(self._clickSet) then return self._clickSet end
   if playable(self._set) then return self._set end
-  local function plain(name) return playable(name) and self:_category(name) ~= "interactive" end
+  local function plain(name)
+    local c = self:_category(name)
+    return playable(name) and c ~= "interactive" and c ~= "groovebox"
+  end
   for _, ok in ipairs({ plain, playable }) do
     for _, name in ipairs(self._recentSets or {}) do if ok(name) then return name end end
     for _, name in ipairs(self:_sets()) do if ok(name) then return name end end
@@ -487,20 +505,31 @@ function obj:_playAmbient(name)
   end
 end
 
--- Menu-bar icon: a keyboard drawn as a MONOCHROME TEMPLATE, so macOS recolors
--- it for light/dark automatically. Muted state simply dims the whole icon
--- (lower alpha) — no slash.
+-- Menu-bar icon: the Klonk mark (a wooden tent mallet striking a toy drum,
+-- menubar.svg — the bold cut of art/klonk-mark.svg) rendered as a MONOCHROME
+-- TEMPLATE, so macOS recolors it for light/dark automatically. Muted state
+-- simply dims the whole icon (lower alpha) — no slash.
+local markImage   -- loaded once; macOS 11+ decodes SVG natively
 local function icon(on)
   local a = on and 1 or 0.3
   local c = hs.canvas.new{ x = 0, y = 0, w = 22, h = 22 }
-  c[1] = { type = "rectangle", action = "stroke", strokeWidth = 1.5,
-           strokeColor = { white = 0, alpha = a }, roundedRectRadii = { xRadius = 3, yRadius = 3 },
-           frame = { x = 2, y = 6, w = 18, h = 11 } }
-  local function dot(x) return { type = "rectangle", action = "fill",
-    fillColor = { white = 0, alpha = a }, frame = { x = x, y = 9, w = 2.2, h = 2.2 } } end
-  c[2] = dot(5); c[3] = dot(9.9); c[4] = dot(14.8)
-  c[5] = { type = "rectangle", action = "fill", fillColor = { white = 0, alpha = a },
-           frame = { x = 6, y = 13, w = 10, h = 2 } }              -- spacebar
+  if markImage == nil then
+    local dir = debug.getinfo(1, "S").source:sub(2):match("^(.*[/\\])") or "./"
+    markImage = hs.image.imageFromPath(dir .. "menubar.svg") or false
+  end
+  if markImage then
+    c[1] = { type = "image", image = markImage, imageAlpha = a,
+             frame = { x = 1, y = 1, w = 20, h = 20 } }
+  else   -- SVG decode unavailable: the pre-2.4 keyboard glyph
+    c[1] = { type = "rectangle", action = "stroke", strokeWidth = 1.5,
+             strokeColor = { white = 0, alpha = a }, roundedRectRadii = { xRadius = 3, yRadius = 3 },
+             frame = { x = 2, y = 6, w = 18, h = 11 } }
+    local function dot(x) return { type = "rectangle", action = "fill",
+      fillColor = { white = 0, alpha = a }, frame = { x = x, y = 9, w = 2.2, h = 2.2 } } end
+    c[2] = dot(5); c[3] = dot(9.9); c[4] = dot(14.8)
+    c[5] = { type = "rectangle", action = "fill", fillColor = { white = 0, alpha = a },
+             frame = { x = 6, y = 13, w = 10, h = 2 } }            -- spacebar
+  end
   local img = c:imageFromCanvas(); c:delete()
   return img:template(true)
 end
@@ -1306,6 +1335,9 @@ function obj:start()
         queuePerform({ "d", e:getKeyCode(), hs.timer.absoluteTime() / 1e6, isRepeat })
       elseif audioListening and self._keys then
         local code = e:getKeyCode()
+        if self._responsiveTexture and not isRepeat then
+          self._keyPressed[code] = hs.timer.absoluteTime() / 1e6
+        end
         if self._sustainPath and not isRepeat then
           self._audioQueue[#self._audioQueue + 1] = { sustain = code == 36 and "off" or "on" }
         end
@@ -1314,7 +1346,18 @@ function obj:start()
     elseif t == et.keyUp then
       if audioListening and self._keys and self._performer then
         queuePerform({ "u", e:getKeyCode(), hs.timer.absoluteTime() / 1e6 })
-      elseif audioListening and self._keys then queuePlay(p.up) end
+      elseif audioListening and self._keys then
+        local code, pressed = e:getKeyCode(), self._keyPressed[e:getKeyCode()]
+        self._keyPressed[code] = nil
+        queuePlay(p.up)
+        -- Textured sets have a second, longer layer. It is deliberately tied to
+        -- a real held press so normal fast typing stays crisp while a pause or
+        -- a deliberate key press opens the sound out into a fluid tail.
+        if self._responsiveTexture and pressed
+           and (hs.timer.absoluteTime() / 1e6 - pressed) >= 0.12 then
+          queuePlay(p.hold)
+        end
+      end
     elseif t == et.flagsChanged then
       if self._presenter then self:_presenterFlagsChanged(e) end
     elseif t == et.leftMouseDown then

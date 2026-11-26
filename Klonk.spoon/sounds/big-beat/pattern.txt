@@ -1,0 +1,15 @@
+# big-beat groove: one bar per line, Tidal-style mini-notation.
+# The number is how many keystrokes into a sentence the line joins.
+# Late-90s breakbeat bangers: a broken kick, a slammed backbeat, and a
+# bass riff in E minor. Backspace scratches; Return is the drop.
+bpm : 132 140
+bass : fingered
+lead : saw
+kit : power
+0  : [bd ~ ~ ~] [~ ~ bd? ~] [~ ~ bd ~] [~ ~ ~ ~]
+0  : ~ sd^ ~ sd^
+6  : [hh hh_? hh hh_]*4
+12 : [~ ~ ~ ~] [~ ~ ~ bd] [~ ~ ~ ~] [~ bd ~ ~]
+18 : [e2 e2 ~ e2] [~ ~ g2 ~] [a2 ~ e2 ~] [g2 ~ ~ <e2 b2>]
+26 : [~ ~ ~ ~] [~ ~ ~ ~] [~ ~ ~ ~] [~ ~ cb sd]
+22 : [e4 ~ e4 ~] [g4 ~ ~ e4] [~ d4 ~ ~] [b3 ~ <d4 g4> ~]

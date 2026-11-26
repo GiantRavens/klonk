@@ -83,6 +83,7 @@ ambient = json.dumps(ambient_sounds)
 html = """<!doctype html>
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" type="image/svg+xml" href="../art/klonk-favicon.svg">
 <title>klonk — desktop ambiance · input-sound preview</title>
 <style>
   :root { color-scheme: dark; }

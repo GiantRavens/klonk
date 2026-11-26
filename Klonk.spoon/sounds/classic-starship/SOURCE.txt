@@ -1,0 +1,7 @@
+Set 'classic-starship' built by tools/instruments.py.
+
+Original synthesized sound design: a warm, analog 1960s starship-style console. Rounded
+acknowledgement tones, understated control clicks, and an ascending command chime; made
+from oscillators and noise, not recordings from any show.
+
+Regenerate with: python3 tools/generate.py Klonk.spoon/sounds --only=classic-starship

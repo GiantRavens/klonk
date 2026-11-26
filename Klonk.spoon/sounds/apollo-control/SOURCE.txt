@@ -1,0 +1,11 @@
+Set 'apollo-control' — historic NASA radio and launch texture.
+
+Derived from NASA Historical Sounds:
+- Apollo 11 countdown: https://www.nasa.gov/wp-content/uploads/2015/01/590320main_ringtone_apollo11_countdown.mp3
+- Apollo 11 launch natural sound: https://www.nasa.gov/wp-content/uploads/2015/01/590189main_ringtone_131_launchNats.mp3
+
+NASA provides these files as historical sounds. Short excerpts are radio-band
+filtered, lightly echoed, compressed, limited, and converted to mono 44.1 kHz
+16-bit WAV. NASA endorsement is not implied.
+`responsive` enables a held-key continuation after 120 ms; `voices` pins six
+simultaneous voices so key attacks can overlap and decay.

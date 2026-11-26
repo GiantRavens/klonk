@@ -1,0 +1,10 @@
+Set 'reggaeton' is performed, not sampled per key: Klonk forwards your typing to
+performer/techno.html, the live groovebox in an AudioWorklet. Its drums play the
+sampled 'tr-808' kit (pattern.txt's "kit :" line) rendered by tools/build_drums.py
+with FluidSynth from GeneralUser GS v2.0.3 by S. Christian Collins; the bass line plays
+sampled notes from the same soundfont; risers stay synthesized.
+
+The groove is a laid-back dembow riddim at 88-96 BPM: four kicks under
+snares on the 3 and 6 of each half bar, off-beat hats, and a syncopated E-minor bass.
+A sentence is a build and Return is the drop, exactly as in techno-build;
+edit the groove in Settings > Groove pattern (it lives in this folder's pattern.txt).

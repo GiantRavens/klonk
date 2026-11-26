@@ -39,7 +39,9 @@ return function(obj, resourceDir)
     local key = kind == "scene" and ("scene#" .. self._set) or kind
     if self._perfView and self._perfKind ~= key then self:_performerStop() end
     self._performer, self._perfKind = kind, key
-    if self._perfView then return end
+    -- Same page, different set (techno-build -> block-party): the page is kept,
+    -- so hand it the new set's pattern; it must not keep playing the old one.
+    if self._perfView then self:_performerPattern(); return end
     self._perfView = hs.webview.new({ x = 0, y = 0, w = 10, h = 10 }):url(self:_performerURL(kind, self._set))
     self._perfStartedAt = hs.timer.secondsSinceEpoch()
     hs.timer.doAfter(1.5, function() self:_performerVolume(); self:_performerPattern() end)
@@ -78,8 +80,10 @@ return function(obj, resourceDir)
 
   function obj:_performerPattern()
     if not self._perfView or self._performer ~= "techno" then return end
-    local text = self:_patternText(self._set)
-    if text then self._perfView:evaluateJavaScript("window.K && K.pattern(" .. hs.json.encode({ text }):sub(2, -2) .. ")") end
+    -- No pattern anywhere (a user set without pattern.txt): an empty text tells
+    -- the page to restore its built-in default groove.
+    local text = self:_patternText(self._set) or ""
+    self._perfView:evaluateJavaScript("window.K && K.pattern(" .. hs.json.encode({ text }):sub(2, -2) .. ")")
   end
 
   function obj:_performerVolume()

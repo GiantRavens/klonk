@@ -1,0 +1,11 @@
+Set 'cinematic-starship' — layered cinematic console effects.
+
+Each cue layers separately recorded metal impacts, force-field textures, laser
+transients, doors, engines, computer noise, and thruster effects from Kenney's
+Sci-fi Sounds (2020). They were converted to mono 44.1 kHz WAV, filtered,
+compressed, and peak-limited for Klonk. The source recordings are Creative
+Commons CC0 1.0 (public domain): https://kenney.nl/assets/sci-fi-sounds
+
+Source files used: impactMetal_000..003, forceField_000..002,
+laserSmall_000..002, laserLarge_000, doorOpen_000, doorClose_000,
+computerNoise_000, spaceEngineLow_000, thrusterFire_000.

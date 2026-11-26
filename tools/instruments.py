@@ -12,13 +12,11 @@ copy what makes each real instrument sound like itself:
                   repitched from the nearest sampled A, with an upright bass
                   walking under the mouse. Notes come from a D dorian palette
                   with sixths and a crushed blue note; Return is G13→Cmaj9.
-  schmoove-guitar a hollow-body jazz guitar on the neck pickup: plucked
-                  strings, strummed extended voicings (m9, 13, maj9, 7b13),
-                  short palm-muted comping stabs on keys and a slow arpeggiated
-                  Cmaj9 on Return.
+  schmoove-guitar a nylon-string guitar (GeneralUser GS): fingered extended
+                  voicings (m9, 13, maj9, 7b13) as short comping stabs on keys
+                  and a slow arpeggiated Cmaj9 on Return.
 
-Plucked strings use Karplus-Strong with a fractional-delay allpass, so chords
-stay in tune in the upper register. The harpsichord follows Valimaki et al.
+The harpsichord follows Valimaki et al.
 (2004), whose parameters were fitted to a real instrument. Only jazz-piano uses
 recorded samples, fetched from a pinned Open Samples commit and credited in the
 set's SOURCE.txt.
@@ -58,66 +56,11 @@ def fade(x, start, length):
     return out
 
 
-def resonate(x, bands):
-    """Add parallel biquad band-pass resonances: [(freq, q, gain)] — a body."""
-    out = x[:]
-    for f, q, gain in bands:
-        w = 2 * math.pi * f / SR
-        alpha = math.sin(w) / (2 * q)
-        a0 = 1 + alpha
-        b0, b2 = alpha / a0, -alpha / a0
-        a1, a2 = -2 * math.cos(w) / a0, (1 - alpha) / a0
-        x1 = x2 = y1 = y2 = 0.0
-        for i, v in enumerate(x):
-            y = b0 * v + b2 * x2 - a1 * y1 - a2 * y2
-            x2, x1, y2, y1 = x1, v, y1, y
-            out[i] += gain * y
-    return out
-
-
 def noise_burst(dur, lp, decay, amp=1.0, hp=False):
     n = int(SR * dur)
     raw = [(random.random() * 2 - 1) * math.exp(-i / SR / decay) for i in range(n)]
     low = onepole_lp(raw, lp)
     return [amp * (r - l if hp else l) for r, l in zip(raw, low)]
-
-
-def ks_string(f, dur, t60, pluck=0.13, bright=0.7, damp=0.5, amp=1.0):
-    """Karplus-Strong plucked string.
-
-    pluck  position along the string (0..0.5); a comb notch in the excitation,
-           the nasal color of a string plucked near its end.
-    bright excitation brightness (0 dark .. 1 raw noise).
-    damp   loop-filter weight on the previous sample; higher loses treble faster.
-    t60    seconds for the fundamental to fall 60 dB.
-    """
-    n = int(SR * dur)
-    period = SR / f
-    L = int(period - damp)
-    frac = period - damp - L
-    if frac < 0.2:                       # keep the allpass coefficient well-behaved
-        L -= 1; frac += 1
-    C = (1 - frac) / (1 + frac)
-    g = 10 ** (-3 / (f * t60))
-    burst = onepole_lp([random.random() * 2 - 1 for _ in range(L)], 400 + bright * 12000)
-    P = max(1, int(pluck * L))
-    exc = [burst[i] - (burst[i - P] if i >= P else 0.0) for i in range(L)]
-    mean = sum(exc) / L
-    buf = [e - mean for e in exc]
-    out = [0.0] * n
-    idx, prev, ax, ay = 0, 0.0, 0.0, 0.0
-    for i in range(n):
-        x = buf[idx]
-        out[i] = x
-        lp = (1 - damp) * x + damp * prev
-        prev = x
-        y = C * lp + ax - C * ay          # first-order allpass: fractional delay
-        ax, ay = lp, y
-        buf[idx] = y * g
-        idx += 1
-        if idx == L:
-            idx = 0
-    return [s * amp for s in out]
 
 
 # --- harpsichord: Valimaki et al., "Model-based sound synthesis of the harpsichord" --
@@ -634,27 +577,22 @@ def render_gregorian(d):
     return files     # no up files: release is the cathedral's tail
 
 
-# --- schmoove guitar -------------------------------------------------------------
-def guitar_string(m, dur, t60=1.6, pick=0.22, amp=1.0):
-    return ks_string(hz(m), dur, t60, pluck=pick, bright=0.4, damp=0.55, amp=amp)
+# --- schmoove guitar: a nylon-string guitar, as bossa nova is played ------------------
+NYLON = 24                                         # GM Acoustic Guitar (nylon)
 
 
-def strum(midis, dur, gap=0.011, up=False, vel=1.0, mute_at=None, t60=1.6, level=0.55):
+def strum(midis, length, gap=0.012, up=False, vel=88, level=0.5, tail=0.3):
+    """Fingers across the strings, low to high (or high to low when up), each string a
+    little uneven. length is how long the strings ring before the hand mutes them."""
     order = list(reversed(midis)) if up else list(midis)
-    parts = [(i * gap, guitar_string(m, dur, t60, amp=vel * random.uniform(0.85, 1.0)))
+    notes = [(i * gap, m, length, max(1, min(127, int(vel * random.uniform(0.88, 1.0)))))
              for i, m in enumerate(order)]
-    s = onepole_lp(layer(parts)[:int(SR * dur)], 2600)                      # neck pickup
-    s = resonate(s, [(110, 3, 0.18), (230, 4, 0.14)])                        # hollow body
-    if mute_at:
-        s = fade(s, mute_at, 0.07)
-    return finish(s, level, td=0.01)
+    return gm(NYLON, notes, level=level, tail=tail)
 
 
 def chuck(level=0.25):
-    """Fretting hand lays across the strings: a percussive, pitchless scratch."""
-    dead = [guitar_string(m, 0.06, t60=0.04, amp=0.6) for m in (45, 50, 55, 59)]
-    scratch = noise_burst(0.03, 1800, 0.006, amp=0.7)
-    return finish(layer([(i * 0.004, x) for i, x in enumerate(dead)] + [(0.0, scratch)]), level)
+    """Fretting hand lays across the strings: dead strings, barely pitched, cut short."""
+    return gm(NYLON, [(i * 0.004, m, 0.03, 40) for i, m in enumerate((45, 50, 55, 59))], level=level * 0.55, tail=0.06)
 
 
 VOICINGS = {
@@ -670,18 +608,19 @@ VOICINGS = {
 def render_schmoove_guitar(d):
     files = {}
     for i, name in enumerate(VOICINGS, 1):
-        files[f"down{i}"] = strum(VOICINGS[name], 0.5, vel=0.9, mute_at=0.2, level=0.5)
-    files["down7"] = strum(VOICINGS["Dm9"], 0.45, up=True, gap=0.008, vel=0.7, mute_at=0.16, level=0.42)
-    files["down8"] = strum(VOICINGS["Cmaj9"], 0.45, up=True, gap=0.008, vel=0.7, mute_at=0.16, level=0.42)
+        files[f"down{i}"] = strum(VOICINGS[name], 0.22, vel=92, level=0.5)          # short comping stab
+    files["down7"] = strum(VOICINGS["Dm9"], 0.18, up=True, gap=0.008, vel=72, level=0.42)
+    files["down8"] = strum(VOICINGS["Cmaj9"], 0.18, up=True, gap=0.008, vel=72, level=0.42)
     files.update({f"up{i}": chuck(0.09 + 0.02 * i) for i in (1, 2)})
-    files["space"] = strum([45], 0.7, t60=1.0, level=0.5)                     # thumb on the A string
-    files["backspace"] = finish(layer([(0.0, strum([49, 53, 60, 63], 0.14, mute_at=0.08)),
-                                       (0.09, strum([48, 52, 59, 62], 0.5, mute_at=0.3))]), 0.5)  # half-step slide
-    files["enter"] = strum([48, 52, 59, 62, 67], 2.2, gap=0.055, t60=2.4, level=0.58)      # slow Cmaj9
+    files["space"] = strum([45], 0.7, vel=96, level=0.4)                           # thumb on the A string
+    files["backspace"] = gm(NYLON, [(0.0 + k * 0.006, m, 0.08, 84) for k, m in enumerate([49, 53, 60, 63])]
+                            + [(0.09 + k * 0.006, m, 0.45, 90) for k, m in enumerate([48, 52, 59, 62])],
+                            level=0.5, tail=0.3)                                   # half-step slide
+    files["enter"] = strum([48, 52, 59, 62, 67], 2.2, gap=0.055, vel=90, level=0.58, tail=0.6)  # slow Cmaj9
     files.update({f"click{i}": chuck(0.22 + 0.03 * i) for i in (1, 2, 3)})
     files["clickup"] = chuck(0.06)
-    files["rightclick"] = strum([40], 0.6, t60=1.0, level=0.5)                 # low E
-    files.update({f"scroll{i}": finish(guitar_string(m, 0.3, 0.6, pick=0.5), 0.12)   # harmonic ping
+    files["rightclick"] = strum([40], 0.6, vel=96, level=0.5)                       # low E
+    files.update({f"scroll{i}": gm(NYLON, [(0, m, 0.25, 60)], level=0.07, tail=0.2)  # a light high note
                   for i, m in enumerate([76, 79], 1)})
     return files
 
@@ -692,7 +631,146 @@ OPEN_SAMPLES_CREDIT = (
     "Permissive Use Public License v2: royalty free for sound playback; not to be resold or\n"
     "repackaged for sale. Klonk is free and redistributes these derived sounds non-commercially.\n")
 
+
+# --- original science-fiction console palettes ----------------------------------------
+# These are deliberately synthesized from first principles.  They describe the eras
+# people associate with, rather than copying any television or film recording.
+
+def _sci_tone(freq, dur, shape="sine", glide=0.0, level=0.45, bright=0.0, decay=0.16):
+    """A compact, characterful electronic bleep with an optional pitch sweep."""
+    n, phase, out = int(SR * dur), 0.0, []
+    for i in range(n):
+        t = i / SR
+        f = freq * (2 ** (glide * min(1.0, t / max(0.001, dur))))
+        phase += 2 * math.pi * f / SR
+        if shape == "square":
+            voice = 1.0 if math.sin(phase) >= 0 else -1.0
+        elif shape == "triangle":
+            voice = 2 / math.pi * math.asin(math.sin(phase))
+        else:
+            voice = math.sin(phase)
+        # A tiny noise spark makes controls feel physical, not like notification tones.
+        spark = (random.random() * 2 - 1) * bright * math.exp(-t / 0.006)
+        env = min(1.0, t / 0.002) * math.exp(-t / decay)
+        out.append((voice + spark) * env)
+    return finish(out, level, td=0.012)
+
+
+def _sci_stack(parts, dur, level=0.45, noise=0.0):
+    """parts are (frequency, amplitude, decay, pitch-glide-in-octaves)."""
+    n, phases, out = int(SR * dur), [0.0] * len(parts), []
+    for i in range(n):
+        t, value = i / SR, 0.0
+        for j, (f, amp, decay, glide) in enumerate(parts):
+            ff = f * (2 ** (glide * min(1.0, t / max(0.001, dur))))
+            phases[j] += 2 * math.pi * ff / SR
+            value += amp * math.sin(phases[j]) * math.exp(-t / decay)
+        value += (random.random() * 2 - 1) * noise * math.exp(-t / 0.008)
+        out.append(value)
+    return finish(out, level, td=0.015)
+
+
+def _sci_sequence(notes, gap=0.035, dur=0.11, shape="sine", level=0.45):
+    return layer([(i * gap, _sci_tone(f, dur, shape=shape, level=level))
+                  for i, f in enumerate(notes)])
+
+
+def render_atomic_age(d):
+    """Cheerful ray-guns, vacuum-tube warbles, and a big chrome control button."""
+    files = {}
+    for i, f in enumerate((340, 390, 455, 510, 575, 645, 725, 815), 1):
+        files[f"down{i}"] = _sci_tone(f, 0.18, "triangle", glide=0.38, level=.44, bright=.12, decay=.075)
+    files.update({"up1": _sci_tone(980, .055, "square", glide=-.22, level=.13),
+                  "up2": _sci_tone(1180, .045, "square", glide=-.32, level=.11),
+                  "space": _sci_sequence((440, 660, 880), .045, .12, "triangle", .48),
+                  "backspace": _sci_tone(760, .22, "triangle", glide=-1.15, level=.42, bright=.08),
+                  "enter": _sci_sequence((392, 523, 659, 784), .07, .16, "triangle", .52),
+                  "click1": _sci_tone(260, .12, "square", glide=.16, level=.38, bright=.10),
+                  "click2": _sci_tone(290, .11, "square", glide=.12, level=.36, bright=.10),
+                  "click3": _sci_tone(320, .10, "square", glide=.10, level=.34, bright=.10),
+                  "clickup": _sci_tone(620, .04, "triangle", level=.10),
+                  "rightclick": _sci_tone(160, .18, "square", glide=-.12, level=.43, bright=.08),
+                  "scroll1": _sci_tone(940, .045, "triangle", glide=.08, level=.10),
+                  "scroll2": _sci_tone(1080, .04, "triangle", glide=.06, level=.09)})
+    return files
+
+
+def render_classic_starship(d):
+    """Warm analog console acknowledgements: rounded, legible, and lightly warbly."""
+    files = {}
+    for i, f in enumerate((494, 554, 622, 659, 740, 831, 932, 1047), 1):
+        files[f"down{i}"] = _sci_stack(((f, .72, .14, .00), (f * 2.01, .16, .055, -.015)), .30, .43, .035)
+    files.update({"up1": _sci_tone(1320, .045, "sine", glide=-.10, level=.10),
+                  "up2": _sci_tone(1480, .04, "sine", glide=-.12, level=.09),
+                  "space": _sci_sequence((523, 659, 784), .055, .13, "sine", .46),
+                  "backspace": _sci_sequence((880, 660, 440), .045, .12, "sine", .38),
+                  "enter": _sci_sequence((392, 523, 659, 784, 1047), .075, .16, "sine", .50),
+                  "click1": _sci_stack(((280, .75, .07, .0), (560, .14, .035, .0)), .13, .34, .08),
+                  "click2": _sci_stack(((310, .75, .065, .0), (620, .14, .03, .0)), .12, .33, .08),
+                  "click3": _sci_stack(((340, .75, .06, .0), (680, .14, .03, .0)), .11, .32, .08),
+                  "clickup": _sci_tone(920, .035, "sine", level=.08),
+                  "rightclick": _sci_stack(((190, .78, .10, -.08), (380, .12, .04, .0)), .16, .38, .07),
+                  "scroll1": _sci_tone(1040, .035, "sine", level=.075),
+                  "scroll2": _sci_tone(1175, .03, "sine", level=.07)})
+    return files
+
+
+def render_next_generation(d):
+    """Clean glass-panel UI: bright confirmation pips with graceful, tuned tails."""
+    files = {}
+    for i, f in enumerate((587, 659, 698, 784, 880, 988, 1047, 1175), 1):
+        files[f"down{i}"] = _sci_stack(((f * 2, .58, .10, .0), (f * 3.01, .19, .18, .0),
+                                          (f * 4.02, .07, .075, .0)), .42, .40, .025)
+    files.update({"up1": _sci_tone(1568, .05, "sine", glide=.06, level=.10),
+                  "up2": _sci_tone(1760, .045, "sine", glide=.05, level=.09),
+                  "space": _sci_sequence((784, 988, 1175), .045, .14, "sine", .47),
+                  "backspace": _sci_sequence((1320, 988, 740), .04, .11, "sine", .38),
+                  "enter": _sci_sequence((659, 784, 988, 1175, 1568), .065, .17, "sine", .51),
+                  "click1": _sci_stack(((520, .65, .055, .0), (1040, .16, .04, .0)), .11, .32, .04),
+                  "click2": _sci_stack(((587, .65, .05, .0), (1175, .16, .035, .0)), .10, .31, .04),
+                  "click3": _sci_stack(((659, .65, .045, .0), (1318, .16, .03, .0)), .09, .30, .04),
+                  "clickup": _sci_tone(1245, .032, "sine", level=.075),
+                  "rightclick": _sci_stack(((330, .70, .08, -.04), (660, .13, .04, .0)), .13, .35, .04),
+                  "scroll1": _sci_tone(1480, .03, "sine", level=.07),
+                  "scroll2": _sci_tone(1661, .028, "sine", level=.065)})
+    return files
+
+
+def render_belt_console(d):
+    """A modern, utilitarian spacecraft panel: mechanical, restrained and dark."""
+    files = {}
+    for i, f in enumerate((92, 104, 117, 131, 147, 165, 185, 208), 1):
+        files[f"down{i}"] = _sci_stack(((f, .70, .060, -.015), (f * 2.0, .20, .035, .0),
+                                          (f * 5.0, .07, .012, .0)), .16, .42, .18)
+    files.update({"up1": _sci_stack(((780, .7, .018, -.08),), .045, .09, .12),
+                  "up2": _sci_stack(((920, .7, .016, -.08),), .04, .08, .12),
+                  "space": _sci_stack(((73, .75, .10, -.04), (146, .20, .055, .0), (730, .08, .022, .0)), .20, .48, .18),
+                  "backspace": _sci_stack(((180, .65, .045, -.55), (90, .24, .08, -.12)), .20, .42, .16),
+                  "enter": _sci_sequence((147, 196, 294), .06, .15, "square", .43),
+                  "click1": _sci_stack(((72, .75, .045, .0), (360, .13, .015, .0)), .09, .36, .22),
+                  "click2": _sci_stack(((82, .75, .042, .0), (410, .13, .015, .0)), .085, .35, .22),
+                  "click3": _sci_stack(((94, .75, .04, .0), (470, .13, .014, .0)), .08, .34, .22),
+                  "clickup": _sci_stack(((700, .7, .014, -.12),), .035, .07, .12),
+                  "rightclick": _sci_stack(((52, .82, .065, -.04), (104, .18, .04, .0)), .12, .40, .20),
+                  "scroll1": _sci_stack(((510, .6, .014, .0),), .028, .065, .12),
+                  "scroll2": _sci_stack(((570, .6, .012, .0),), .025, .06, .12)})
+    return files
+
 MODELS = {
+    "atomic-age": (render_atomic_age,
+        "Original synthesized sound design: a kitschy 1950s science-fiction control room, with\n"
+        "vacuum-tube ray-gun pitch sweeps, square-wave button clacks, and a cheerful launch\n"
+        "fanfare on Return. No samples.\n"),
+    "classic-starship": (render_classic_starship,
+        "Original synthesized sound design: a warm, analog 1960s starship-style console. Rounded\n"
+        "acknowledgement tones, understated control clicks, and an ascending command chime; made\n"
+        "from oscillators and noise, not recordings from any show.\n"),
+    "next-generation": (render_next_generation,
+        "Original synthesized sound design: a polished late-1980s/1990s glass-panel starship UI.\n"
+        "Bright tuned pips, clear confirmation flourishes, and delicate mouse sounds. No samples.\n"),
+    "belt-console": (render_belt_console,
+        "Original synthesized sound design: a modern hard-science-fiction spacecraft console.\n"
+        "Low tactile relays, restrained status pips, and dark industrial button sounds. No samples.\n"),
     "harpsichord": (render_harpsichord,
         "Synthesized: a physical model of a two-manual harpsichord (8' back, 8' front, 4')\n"
         "after Valimaki, Penttinen, Laurson, Erkut, and Knif, \"Model-based sound synthesis of\n"
@@ -732,9 +810,11 @@ MODELS = {
         "until Return, which sings a falling melisma to an Amen on the final. Neumes on Space,\n"
         "Backspace, and one key.\n" + GUGS_CREDIT),
     "schmoove-guitar": (render_schmoove_guitar,
-        "Synthesized: a hollow-body jazz guitar on the neck pickup, modeled with\n"
-        "Karplus-Strong plucked strings (fractional-delay tuned), strummed extended voicings,\n"
-        "palm-muted comping stabs, and a slow Cmaj9 on Return. No samples.\n"),
+        "A nylon-string guitar, as bossa nova is played: fingered extended voicings (m9, 13,\n"
+        "maj9, 7b13) as short comping stabs, the fretting hand's dead-string chuck on release\n"
+        "and clicks, and a slow Cmaj9 on Return. The interactive scene (performer/scene.html\n"
+        "#schmoove-guitar, \"Rio\") comps bossa nova on the same guitar (tools/build_scenes.py).\n"
+        + GUGS_CREDIT),
 }
 
 

@@ -297,6 +297,25 @@ return function(obj, resourceDir, options)
     if action == "ready" or action == "refresh" then return true end
     if action ~= "previewKeyboard" and action ~= "previewAmbient" then self:_stopSettingsPreview() end
     if action == "mute" then self:_setAudioMuted(boolean(value))
+    elseif action == "allOn" then
+      -- Presenter stays off: it reveals keystrokes, so it is only ever opt-in.
+      self:_setAudioMuted(false)
+      self._on = true
+      local skipped = {}
+      if not self._ambient then
+        if not pcall(function() self:_setAmbientEnabled(true) end) then skipped[#skipped + 1] = "ambient" end
+      end
+      if not self._wp then
+        if not pcall(function() self:_setDesktopEnabled(true) end) then skipped[#skipped + 1] = "the desktop" end
+      end
+      self._settingsNotice = #skipped == 0 and "Everything is on."
+        or ("On, except " .. table.concat(skipped, " and ") .. " — that library is empty.")
+    elseif action == "allOff" then
+      self._on = false; self:_stopKeyboardAudio()
+      if self._ambient then self:_setAmbientEnabled(false) end
+      if self._wp then self:_setDesktopEnabled(false) end
+      if self._presenter then self:togglePresenter() end
+      self._settingsNotice = "Everything is off."
     elseif action == "keyboardOn" then
       self._on = boolean(value)
       if not self._on then self:_stopKeyboardAudio() end
@@ -458,6 +477,22 @@ return function(obj, resourceDir, options)
     end)
   end
 
+  -- Feed the groove-editor playhead: ask the performer page for the worklet's
+  -- position once per poll tick. K.status() answers with the PREVIOUS snapshot
+  -- plus its age, so the page can project the position forward locally.
+  function obj:_pollGroove()
+    if self._performer ~= "techno" or not self._perfView or not self._settingsView then return end
+    local generation = self._settingsGeneration
+    self._perfView:evaluateJavaScript("window.K && K.status()", function(result, err)
+      if generation ~= self._settingsGeneration or (err and err.code ~= 0) or type(result) ~= "string" then return end
+      local ok, s = pcall(hs.json.decode, result)
+      if not ok or type(s) ~= "table" or type(s.worklet) ~= "table" then return end
+      local w = s.worklet
+      self:_sendSettings({ groove = { running = w.running or false, bpm = w.bpm, bar = w.bar, pos = w.pos,
+        keys = w.keys, dropBars = w.dropBars, age = type(s.age) == "number" and s.age or 0 } })
+    end)
+  end
+
   function obj:_closeSettings()
     self._settingsGeneration = (self._settingsGeneration or 0) + 1
     self:_stopSettingsPreview()
@@ -475,7 +510,7 @@ return function(obj, resourceDir, options)
     self._settingsSection = section == "tools" and "tools" or "experiences"
     if self._settingsView then
       self:_sendSettings({ state = self:_settingsState(true), section = self._settingsSection })
-      self._settingsView:show():bringToFront(true); self._settingsView:hswindow():focus(); return self
+      self._settingsView:show(); self._settingsView:hswindow():focus(); return self
     end
     local file = assert(io.open(resourceDir .. "settings.html", "r"))
     local html = file:read("*a"); file:close()
@@ -524,11 +559,16 @@ return function(obj, resourceDir, options)
       end
     end)
     view:deleteOnClose(true)
-    view:html(html):show():bringToFront(true)
+    -- A well-behaved Mac window: show at the NORMAL level and take focus, so
+    -- Settings layers with other app windows. (bringToFront would raise the
+    -- webview to a floating level and pin it over everything.)
+    view:html(html):show()
+    view:level(hs.canvas.windowLevels.normal)
     view:hswindow():focus()
     self._settingsPoll = hs.timer.doEvery(1, function()
       if self._settingsView and self._settingsView:isVisible() then
         self:_sendSettings({ state = self:_settingsState() })
+        self:_pollGroove()
       end
     end)
     return self

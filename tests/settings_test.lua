@@ -52,6 +52,25 @@ for _,id in ipairs({'keys','mouse','scroll'}) do
   k:_settingsAction(id,false);same(k['_'..id],false,id..' off');k:_settingsAction(id,true);same(k['_'..id],true,id..' on');rejects(id,'off')
 end
 same(k:_settingsState().scroll,true,'state reports scroll')
+-- All on / All off flip every feature at once. All on never starts presenter
+-- mode (it reveals keystrokes), and an empty library must not fail the rest.
+function k:togglePresenter() self._presenter=not self._presenter end
+function k:_ambientSounds() return {'rain'} end
+function k:_wallpapers() return {'forest.mov'} end
+k._on=true;k._presenter=true;k:_settingsAction('ambientOn',true);k:_settingsAction('desktopOn',true)
+k:_settingsAction('allOff')
+same(k._on,false,'all off silences the keyboard');same(k._ambient,nil,'all off stops ambient')
+same(k._wp,nil,'all off stops the desktop');same(k._presenter,false,'all off ends presenter mode')
+k._audioMuted=true
+k:_settingsAction('allOn')
+same(k._on,true,'all on enables the keyboard');same(k._audioMuted,false,'all on unmutes')
+same(k._ambient~=nil,true,'all on starts ambient');same(k._wp~=nil,true,'all on starts a desktop')
+same(k._presenter,false,'all on leaves presenter off')
+function k:_ambientSounds() return {} end
+k:_settingsAction('allOff');k:_settingsAction('allOn')
+same(k._on,true,'all on survives an empty ambient library');same(k._ambient,nil,'empty ambient library stays off')
+k:_settingsAction('allOff')
+function k:_wallpapers() return {} end
 -- Keyboard preview performs a stream of inputs through the real voice pools.
 local timers,hits={},{}
 hs.timer.doAfter=function(_,fn) local t={stop=function(self) self.dead=true end,fn=fn};timers[#timers+1]=t;return t end

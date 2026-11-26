@@ -1,0 +1,7 @@
+Set 'atomic-age' built by tools/instruments.py.
+
+Original synthesized sound design: a kitschy 1950s science-fiction control room, with
+vacuum-tube ray-gun pitch sweeps, square-wave button clacks, and a cheerful launch
+fanfare on Return. No samples.
+
+Regenerate with: python3 tools/generate.py Klonk.spoon/sounds --only=atomic-age

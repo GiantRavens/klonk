@@ -1,0 +1,12 @@
+# acid-rave groove: one bar per line, Tidal-style mini-notation.
+# The number is how many keystrokes into a sentence the line joins.
+# Hold a key to open the filter and make the acid line squelch.
+# Period or Return drops into two bars of every line at once.
+bpm : 132 140
+kit : electronic
+0  : bd*4
+4  : [~ hh hh hh]*4
+8  : [~ oh]*4
+12 : ~ cp ~ cp
+14 : [a1 a1_ a2^ a1] [a1 a2^ a1_ c2] [a1 a1_ a2^ <a1 g1>] [g1 a2^ a1 <a2 e2>^]
+24 : [~ ~ sd ~] [~ ~ ~ ~] [~ ~ sd? ~] [~ ~ ~ sd]

@@ -7,7 +7,13 @@
 #   bd!3        three copies        a1 c2    bass notes
 #   sounds: bd sd cp hh oh rim cb sh
 #
+# "bpm : low high" is the tempo range your typing speed sweeps through.
+# "swing : 56" delays every other sixteenth; sd^ accents, hh_ ghosts.
+# "feel : classic" keeps this set's original tight machine mix — no
+# humanize, pan, or room. Delete the line to hear the modern feel.
 # Period or Return drops into two bars of every line at once.
+bpm : 118 128
+feel : classic
 0  : bd*4
 4  : [~ oh]*4
 10 : ~ cp ~ cp

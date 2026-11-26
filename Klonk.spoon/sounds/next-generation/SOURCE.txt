@@ -1,0 +1,6 @@
+Set 'next-generation' built by tools/instruments.py.
+
+Original synthesized sound design: a polished late-1980s/1990s glass-panel starship UI.
+Bright tuned pips, clear confirmation flourishes, and delicate mouse sounds. No samples.
+
+Regenerate with: python3 tools/generate.py Klonk.spoon/sounds --only=next-generation

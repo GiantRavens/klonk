@@ -1,0 +1,11 @@
+Set 'tidepool' — close water and shore texture.
+
+Derived from the National Park Service public-domain Natural Sounds Sound Gallery:
+- Ocean, Olympic National Park: https://www.nps.gov/nps-audiovideo/legacy/mp3/nri/avElement/nri-OceanOlympicNP.mp3
+- Stream, Muir Woods / Golden Gate NRA: https://www.nps.gov/nps-audiovideo/legacy/mp3/nri/avElement/nri-StreamMUWO.mp3
+
+The NPS gallery states its sound clips are public domain and downloadable; credit NPS.
+Sources were edited into short gestures, filtered, given a restrained short tail,
+compressed, limited, and converted to mono 44.1 kHz 16-bit WAV.
+`responsive` enables a held-key continuation after 120 ms; `voices` pins six
+simultaneous voices so key attacks can overlap and decay.

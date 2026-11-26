@@ -1,0 +1,12 @@
+Set 'dub-techno' is performed, not sampled per key: Klonk forwards your typing to
+performer/techno.html, the live groovebox in an AudioWorklet. Its drums play the
+sampled 'electronic' kit (pattern.txt's "kit :" line) rendered by tools/build_drums.py
+with FluidSynth from GeneralUser GS v2.0.3 by S. Christian Collins; the bass line plays
+synthesized dub chord stabs (root and fifth, slow attack, long ring) through the
+held-key filter; risers stay synthesized.
+
+The groove is dub techno at 104-114 BPM — techno at half throttle: four kicks,
+a lone clap on the three, sparse off-beat chords-as-bass, and a lot of space.
+Hold a key to open the filter and let it bloom.
+A sentence is a build and Return is the drop, exactly as in techno-build;
+edit the groove in Settings > Groove pattern (it lives in this folder's pattern.txt).

@@ -1,4 +1,4 @@
-# ⌨ klonk
+# <picture><source media="(prefers-color-scheme: dark)" srcset="art/klonk-mark-reverse.svg"><img src="art/klonk-mark.svg" width="40" alt=""></picture> klonk
 
 **Desktop ambiance for macOS based on Hammerspoon utility — mechanical keystroke sounds, ambient soundscapes,
 a live video ON YOUR DESKTOP, and a presenter mode that makes keyboard and mouse clicks visible.**
@@ -156,7 +156,11 @@ for the graphical settings window:
 - **Tools:** Klonk Studio, Apple Aerial downloads, and your media library folders.
 
 One on/off language runs through the window: a card's switch turns a feature on
-or off, and a lit chip is an option that is on.
+or off, and a lit chip is an option that is on. Each tab also carries a small
+switch under its title, so you can flip any feature without leaving the tab you
+are on, and **All on** / **All off** at the right end of the tab row flip
+everything at once (**All on** also unmutes; it never starts Presenter mode,
+which stays opt-in because it reveals keystrokes).
 
 Changes apply immediately. Turning a feature off remembers its choice for next
 time. **Mute all sounds** stops keyboard, mouse, ambient audio, and previews while
@@ -226,14 +230,15 @@ rather than putting every recording into one oversized “samples” bucket:
 | Family | Sets | Character |
 |---|---|---|
 | Recorded keyboards | Cherry MX Black/Blue/Brown/Red, Everglide Crystal Purple/Oreo, Topre Purple Hybrid | real press **and release** recordings, including ABS/PBT variants |
-| Interactive moods | performed: `live-chant` `techno-build` `orchestra-build` `film-score` `the-quest` `salon` `khoomei`; scenes: `harpsichord` `hard-drive-music-box` `bagpipe` `jazz-piano` `wurlitzer` `vibraphone` `kalimba` `slap-bass` `schmoove-guitar`; per key: `gregorian` | music that morphs and changes with your keyboard motion; performed sets and scenes follow your phrasing (tempo, held keys, a payoff on period or Return) |
-| Fun sounds | `thock` `telegraph` `ping-pong` `tennis` (bundled); `scratchy-quill` `star-voyage` `spark` `splash` (personal library) | themed input-sound worlds: creamy synthesized contact, a recorded telegraph sounder, recorded table-tennis and tennis impacts |
+| Interactive moods | performed: `live-chant` `orchestra-build` `film-score` `the-quest` `salon` `khoomei`; scenes: `harpsichord` `hard-drive-music-box` `bagpipe` `jazz-piano` `wurlitzer` `vibraphone` `kalimba` `slap-bass` `schmoove-guitar`; per key: `gregorian` | music that morphs and changes with your keyboard motion; performed sets and scenes follow your phrasing (tempo, held keys, a payoff on period or Return) |
+| DJ booth | `techno-build` `classic-house` `block-party` `reggaeton` `dub-techno` `big-beat` `acid-rave` | Tidal-pattern grooveboxes: a sentence is a build, Return is the drop, and every groove (and its tempo range) is yours to edit in Settings |
+| Fun sounds | `thock` `telegraph` `ping-pong` `tennis` `cinematic-starship` `tidepool` `forest-floor` `nasa-telemetry` `apollo-control` (bundled); `scratchy-quill` `star-voyage` `spark` `splash` (personal library) | themed input-sound worlds: creamy synthesized contact, a recorded telegraph sounder, plus cleared cinematic, nature, and mission-audio worlds |
 
 `console` and `crystal` were retired in October 2026; `calligraph` is now
 `scratchy-quill`, `jazzy` became `jazz-piano`, and the duplicate personal
 `pingpong` folded into `ping-pong`. Saved selections follow the renames.
 
-### Performed sets: `live-chant`, `techno-build`, `orchestra-build`, `film-score`, `the-quest`, `salon`, `khoomei`
+### Performed sets: `live-chant`, `techno-build`, `classic-house`, `block-party`, `acid-rave`, `orchestra-build`, `film-score`, `the-quest`, `salon`, `khoomei`
 
 Every performer page loads `performer/output.js` first: one shared output stage
 (a per-mood loudness trim, a limiter, and a soft clip) between the page's mix and
@@ -255,11 +260,26 @@ Kyrie XI, Veni Creator, Requiem aeternam, Viderunt omnes):
 | Backspace | sings the previous syllable again |
 | period or Return | sings the phrase's cadence onto the final, an organum fifth beneath |
 
-**Write your own groove.** With `techno-build` selected, the Keyboard and mouse
+**The DJ booth.** `techno-build` has six siblings that run on the same live
+groovebox, each just a different bundled groove: `classic-house` (four on the
+floor at 118-124 BPM, claps on the two and four, an off-beat walking bass),
+`block-party` (old-school DJ breaks at 90-104 BPM — boom-bap kick, backbeat
+snare, funk bass; Backspace scratches), `reggaeton` (a laid-back dembow riddim
+at 88-96 BPM, snares on the 3 and 6 of each half bar), `dub-techno` (techno at
+half throttle, 104-114 BPM, four kicks and a lot of space — hold a key to let
+the chords bloom), `big-beat` (late-90s breakbeat bangers at 132-140 BPM, the
+Prodigy school), and `acid-rave` (132-140 BPM, driving sixteenth hats, and a
+squelching sixteenth-note acid line — hold any key to open the filter). A
+sentence is a build and Return is the drop in all of them.
+
+**Write your own groove.** With any of these selected, the Keyboard and mouse
 tab shows a **Groove pattern** editor: one bar per line in a Tidal-style
-mini-notation, each line prefixed with the keystrokes that unlock it.
+mini-notation, each line prefixed with the keystrokes that unlock it. While the
+groove plays, a live step grid under the editor lights each line's hits and runs
+a playhead across the bar — lines you haven't unlocked yet are dimmed.
 
 ```
+bpm : 118 128                   # the tempo range your typing speed sweeps
 0  : bd*4                       # four on the floor from the first keystroke
 4  : [~ oh]*4                   # off-beat open hats at four keystrokes
 10 : ~ cp ~ cp                  # claps on two and four
@@ -268,11 +288,29 @@ mini-notation, each line prefixed with the keystrokes that unlock it.
 ```
 
 Supported: sequences, `~` rests, `[groups]`, `x*n`, `x!n`, `<alternation>` per
-bar, `x?` sometimes, Euclidean `x(k,n,rotation)`, sounds `bd sd cp hh oh rim cb
-sh`, and bass notes (`a1`, `cs2`, `bb1`). Errors show as you type; **Apply**
-takes over at the next bar. Your pattern is saved to
-`~/Music/Klonk/patterns/techno-build.txt`; **Reset** returns to the bundled
-`pattern.txt`. The parser (`performer/mini.js`) is Klonk's own clean-room subset;
+bar, `x?` sometimes, Euclidean `x(k,n,rotation)`, `x^` accents and `x_` ghosts
+(they stack), sounds `bd sd cp hh oh rim cb sh`, bass notes (`a1`, `cs2`,
+`bb1`), and six optional directives: `bpm : low high` (the tempo range),
+`swing : 56` (every other sixteenth lands at 56% of its pair),
+`kit : tr-808` (sampled drums — `tr-808`, `electronic`, or `power`, rendered
+from GeneralUser GS by `tools/build_drums.py`; without a kit the drums are
+synthesized, which is `techno-build`'s protected original sound),
+`bass : fingered` (the bass voice — `fingered` or `synbass` sampled, `stab` a
+synthesized dub chord stab with root and fifth; without it
+the synthesized squelch bass plays, which the acid and dub sets keep because
+holding a key opens its filter),
+`lead : piano` (a melody instrument — `piano`, `epiano`, `organ`, `saw`, or
+`pluck`; with one chosen, notes from `c3` up play on it instead of the bass), and
+`feel : classic` (no humanized timing or velocity, no stereo pan, no room —
+the tight machine mix `techno-build` ships with; everything else defaults to
+the modern feel). While the groove plays, the editor lights up live-coding
+style: each sound token flashes in the source as it fires. To audition every
+GeneralUser GS kit against the real grooves (including kits Klonk doesn't
+ship), run `python3 tools/drum_bench.py`.
+Errors show as you type; **Apply** takes over at the next bar. Your pattern is
+saved per set to `~/Music/Klonk/patterns/<set>.txt`; **Reset** returns to the
+set's bundled `pattern.txt`.
+The parser (`performer/mini.js`) is Klonk's own clean-room subset;
 Strudel, the JavaScript port of TidalCycles, is AGPL and is not included.
 
 `orchestra-build` builds a phrase the same way with a sampled orchestra: each
@@ -355,12 +393,16 @@ mood actually sounds, run `tests/live_moods.lua` inside Hammerspoon (see its hea
 
 They live with the instrument sets under **Interactive moods**: music that morphs
 and changes with your keyboard motion. (Older `musical` and `performed` category
-tags read as Interactive moods.) `techno-build` treats a sentence as a build and Return as the
+tags read as Interactive moods.) The grooveboxes get their own **DJ booth**
+family, since their grooves are editable patterns rather than fixed arrangements.
+`techno-build` treats a sentence as a build and Return as the
 drop: the first keystroke starts the kick, more keystrokes add off-beat hats,
 claps and sixteenths, a rolling bass, then a snare roll and riser; typing speed
-sets the tempo (118-140 BPM); held keys open the bass filter; a comma drops the
-kick for a bar; Backspace scratches; period or Return lands POW on a fresh
-downbeat and two bars of the full groove. Everything is synthesized inside an
+sets the tempo inside the groove's `bpm` range; held keys open the bass filter;
+a comma drops the kick for a bar; Backspace scratches; period or Return lands
+POW on a fresh downbeat and two bars of the full groove. `classic-house`,
+`block-party`, and `acid-rave` are the same engine with different bundled
+grooves and tempo ranges. Everything is synthesized inside an
 AudioWorklet that counts samples, because hidden web pages throttle timers to
 about one tick per second.
 
@@ -388,7 +430,7 @@ and credits any recording it uses.
 | `bagpipe` | **sampled**: [FreePats “Bagpipe in G”](https://github.com/freepats/bagpipe), recorded by Gilles Sadowski, CC0 | chanter notes on both drones with a high-G gracenote, a birl on Backspace, a run to a held high G on Return |
 | `gregorian` | rendered with FluidSynth from [GeneralUser GS](https://github.com/mrbumpy409/GeneralUser-GS) choir voices, in a cathedral reverb | D dorian chant; a held organum drone (D and A in fifths) from the first key until Return, which sings a melisma to an Amen |
 | `slap-bass` | rendered with FluidSynth from GeneralUser GS slap basses | thumb slaps in E minor pentatonic, popped octaves, ghost notes on key release, a lick ending in a big octave on Return |
-| `schmoove-guitar` | synthesized Karplus-Strong plucked strings | hollow-body neck-pickup tone, palm-muted m9/13/maj9/7♭13 comping stabs, a slow Cmaj9 on Return |
+| `schmoove-guitar` | rendered with FluidSynth from GeneralUser GS (nylon-string guitar) | fingered m9/13/maj9/7♭13 comping stabs, dead-string chucks, a slow Cmaj9 on Return; the scene comps bossa nova on the same guitar |
 
 Regenerate one set without touching the others:
 `python3 tools/generate.py Klonk.spoon/sounds --only=harpsichord`. The sampled

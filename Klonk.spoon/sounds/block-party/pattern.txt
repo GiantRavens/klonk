@@ -1,0 +1,15 @@
+# block-party groove: one bar per line, Tidal-style mini-notation.
+# The number is how many keystrokes into a sentence the line joins.
+# Period or Return drops into two bars of every line at once.
+bpm : 90 104
+bass : fingered
+lead : organ
+kit : power
+swing : 56
+0  : [bd ~ ~ ~] [~ ~ ~ bd] [~ bd? ~ ~] [~ ~ bd ~]
+0  : ~ sd ~ sd^
+6  : [hh hh_ hh hh?]*4
+12 : [~ ~ ~ ~] [~ ~ cp? ~] [~ ~ ~ ~] [~ ~ ~ cp]
+18 : [e2 ~ ~ e2] [~ ~ g2 ~] [a2 ~ ~ g2] [~ ~ <e2 d2> ~]
+26 : [~ ~ ~ ~] [~ ~ ~ ~] [~ ~ ~ ~] [~ ~ cb? ~]
+24 : [~ ~ ~ ~] [g3 ~ ~ ~] [~ ~ ~ ~] [<b3 a3> ~ ~ ~]

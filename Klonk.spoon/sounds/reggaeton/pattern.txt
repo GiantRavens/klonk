@@ -1,0 +1,15 @@
+# reggaeton groove: one bar per line, Tidal-style mini-notation.
+# The number is how many keystrokes into a sentence the line joins.
+# The dembow riddim: snares land on the 3 and 6 of each half bar.
+# Period or Return drops into two bars of every line at once.
+bpm : 88 96
+bass : fingered
+lead : pluck
+kit : tr-808
+0  : bd*4
+0  : [~ ~ ~ sd] [~ ~ sd^ ~] [~ ~ ~ sd] [~ ~ sd^ ~]
+8  : [~ hh]*4
+14 : [sh sh_ sh sh_]*4
+18 : [e2 ~ ~ e2] [~ ~ e2 ~] [g2 ~ ~ g2] [~ ~ fs2 ~]
+26 : [~ ~ ~ ~] [~ ~ rim? ~] [~ ~ ~ ~] [~ rim ~ cb?]
+22 : [b3 ~ ~ b3] [~ ~ g3 ~] [a3 ~ ~ fs3] [~ ~ e3 ~]

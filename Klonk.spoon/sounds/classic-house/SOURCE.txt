@@ -1,0 +1,10 @@
+Set 'classic-house' is performed, not sampled per key: Klonk forwards your typing to
+performer/techno.html, the live groovebox in an AudioWorklet. Its drums play the
+sampled 'electronic' kit (pattern.txt's "kit :" line) rendered by tools/build_drums.py
+with FluidSynth from GeneralUser GS v2.0.3 by S. Christian Collins; the bass line plays
+sampled notes from the same soundfont; risers stay synthesized.
+
+The groove is this folder's pattern.txt — a four-on-the-floor house classic at
+118-124 BPM: kicks on every beat, open hats on the off-beats, claps on the two and
+four, and an off-beat bass that walks a1-a1-e1-g1. A sentence is a build and Return
+is the drop, exactly as in techno-build; edit the groove in Settings > Groove pattern.

@@ -1,0 +1,6 @@
+Set 'belt-console' built by tools/instruments.py.
+
+Original synthesized sound design: a modern hard-science-fiction spacecraft console.
+Low tactile relays, restrained status pips, and dark industrial button sounds. No samples.
+
+Regenerate with: python3 tools/generate.py Klonk.spoon/sounds --only=belt-console

@@ -1,0 +1,12 @@
+Set 'nasa-telemetry' — Artemis mission radio texture.
+
+Derived from NASA's Artemis Audio Library:
+- Artemis II launch go/no-go poll: https://www.nasa.gov/wp-content/uploads/2026/01/artemis-ii-launch-go-no-go-poll.mp3
+- Artemis II Orion communications check: https://www.nasa.gov/wp-content/uploads/2026/01/artemis-ii-launch-orion-communications-check.mp3
+
+NASA states that Artemis Audio Library assets may be used under NASA media usage
+guidelines without additional permission, provided use does not imply endorsement.
+Short excerpts are radio-band filtered, lightly echoed, compressed, limited, and
+converted to mono 44.1 kHz 16-bit WAV.
+`responsive` enables a held-key continuation after 120 ms; `voices` pins six
+simultaneous voices so key attacks can overlap and decay.

@@ -72,7 +72,7 @@ SCENES = {
         "kit": (gm(0, True, 0.6, 108), [36, 38, 42, 46]),
     },
     "schmoove-guitar": {
-        "guitar": (lambda m: I.finish(I.guitar_string(m, 1.4, 1.4), 0.8), grid(40, 79)),
+        "guitar": (gm(24, False, 1.4, 92), grid(40, 79)),        # nylon-string guitar: bossa nova's instrument
         "bass": (BASS, grid(28, 52)),
         "kit": (gm(0, True, 0.4, 80), [70, 75]),                # shaker and claves
     },

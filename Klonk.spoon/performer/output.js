@@ -15,7 +15,7 @@
         'chamber': -1.5, 'cinematic': -3.0, 'gregorian': -2.0, 'khoomei': -7.0, 'orchestra': -7.5,
         'techno': -4.5, 'warchant': -7.0,
         'scene#bagpipe': -6.0, 'scene#hard-drive-music-box': -3.5, 'scene#harpsichord': -4.5,
-        'scene#jazz-piano': -4.5, 'scene#kalimba': -5.0, 'scene#schmoove-guitar': 1.5,
+        'scene#jazz-piano': -4.5, 'scene#kalimba': -5.0, 'scene#schmoove-guitar': -0.5,
         'scene#slap-bass': -1.5, 'scene#vibraphone': -5.0, 'scene#wurlitzer': -6.5,
     };
     const page = location.pathname.split('/').pop().replace(/\.html$/, '');

@@ -1,0 +1,11 @@
+Set 'forest-floor' — intimate woodland texture.
+
+Derived from National Park Service public-domain recordings:
+- Dawn Chorus, Yellowstone: https://www.nps.gov/nps-audiovideo/legacy/mp3/imr/avElement/yell-YELLDawnChorus.mp3
+- Common Raven, Grand Teton: https://www.nps.gov/nps-audiovideo/legacy/mp3/nri/avElement/nri-CommonRavenGRTE.mp3
+
+The NPS gallery states its sound clips are public domain and downloadable; credit NPS.
+Sources were cut into brief tactile gestures, filtered, lightly spatialized,
+compressed, limited, and converted to mono 44.1 kHz 16-bit WAV.
+`responsive` enables a held-key continuation after 120 ms; `voices` pins six
+simultaneous voices so key attacks can overlap and decay.
