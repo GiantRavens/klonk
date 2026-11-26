@@ -1,0 +1,5 @@
+# Surf, a passing storm, and wind off the water (19.4 s, 90.9 s, 330 s).
+# About -25.3 dB mean.
+bed ocean         0.8
+bed thunderstorm  0.7
+bed wind          0.35

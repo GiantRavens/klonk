@@ -1,0 +1,5 @@
+Set 'thock' built by tools/generate.py: original synthesized sound
+design (additive partials, filtered noise, and a baked-in bell on Return).
+No samples. Released with Klonk under the MIT license.
+
+Regenerate with: python3 tools/generate.py Klonk.spoon/sounds --only=thock

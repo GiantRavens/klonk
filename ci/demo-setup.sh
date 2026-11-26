@@ -5,6 +5,13 @@
 # a short motion clip into the video-desktop folder so the moving wallpaper has
 # something to play. Then it leaves everything running for you to review.
 set -uo pipefail
+# This script replaces ~/.hammerspoon/init.lua and restarts Hammerspoon: it is
+# for the throwaway test VM only. On a real Mac it would wipe your own config.
+if [ "$(sysctl -n kern.hv_vmm_present 2>/dev/null)" != "1" ] && [ "${KLONK_CI_ALLOW_HOST:-}" != "1" ]; then
+  echo "refusing: not a virtual machine (this script overwrites ~/.hammerspoon/init.lua)." >&2
+  echo "set KLONK_CI_ALLOW_HOST=1 to run it anyway." >&2
+  exit 2
+fi
 cd "$(dirname "$0")/.."
 REPO_ROOT="$(pwd)"
 GUI_UID="$(stat -f%u /dev/console 2>/dev/null || echo 501)"

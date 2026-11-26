@@ -31,3 +31,9 @@ fe17a424d0e8c66e3f6e6e06285007dbc258a5ea5eac96efebaa6dbdfff0316b  river.mp3
 1efac324bb918f0f14a694097d7dbd6cf21546d416c623c047d255e9a15f6738  thunderstorm.mp3
 81b089eb1c3f463f2d724866f501a784ac9d5794c448d6041a2b652e98de2534  wind.mp3
 ```
+
+## Scenes
+
+`rainy-woods.scene`, `campfire-night.scene`, and `stormy-coast.scene` are Klonk
+originals (CC0). They contain no audio: each names three of the files above and
+the gain to play it at, and Klonk layers them at playback (see `ambience.lua`).

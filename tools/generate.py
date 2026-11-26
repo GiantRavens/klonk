@@ -26,7 +26,7 @@ exponentially-decaying sine partials (the "body resonance"). Variants detune
 frequencies +/-4% and jitter decay +/-15% so fast typing never sounds like a
 machine gun. Rerun this script anytime; tweak the SETS table to taste.
 """
-import math, os, random, struct, sys, wave
+import math, os, random, struct, sys, wave, zlib
 
 SR = 44100
 
@@ -189,6 +189,11 @@ def finish(out, level, ta=0.0008, td=0.005):
     peak = max((abs(s) for s in out), default=1.0) or 1.0
     return [s * level / peak for s in out]
 
+def seed(*parts):
+    """Stable seed from any parts. Python's hash() of a str is randomized per
+    process, so seeding with it made every rebuild of a set sound different."""
+    return zlib.crc32(repr(parts).encode())
+
 def tag(d, cat):
     """Declare the set's family (a one-word `category` file in the set folder).
     The generator knows what it synthesized; the menu groups by reading this —
@@ -297,14 +302,14 @@ def render_mech(base, only=None):
         for key, kw in spec["keys"].items():
             if only and key not in only: continue
             for v in range(1, VARIANTS.get(key, 1) + 1):
-                random.seed(hash((set_name, key, v)))
+                random.seed(seed(set_name, key, v))
                 k = dict(kw)
                 jf = random.uniform(0.97, 1.03)                 # ±3% per-variant thump pitch
                 f0, f1, a, dec = k["thump"]; k["thump"] = (f0*jf, f1*jf, a, dec)
                 s = synth_mech(**k)                             # consumes RNG for noise → varies
                 if key == "enter" and ding:
                     f0b, bdur, blev = ding
-                    random.seed(hash((set_name, "bell")))
+                    random.seed(seed(set_name, "bell"))
                     s = mix(s, [x * blev for x in synth_bell(f0b, bdur)])
                 name = f"{key}{v}.wav" if key in VARIANTS else f"{key}.wav"
                 write_wav(os.path.join(d, name), s)
@@ -375,6 +380,30 @@ def render_ambient(base):
     print(f"  ambient: {len(AMBIENT)} sounds (rain, wind, surf) -> {d}")
 
 
+def render_synth_set(base, set_name, keys, only=None):
+    d = os.path.join(base, set_name)
+    os.makedirs(d, exist_ok=True)
+    tag(d, "themed")
+    if not only:
+        with open(os.path.join(d, "SOURCE.txt"), "w") as f:
+            f.write(f"Set '{set_name}' built by tools/generate.py: original synthesized sound\n"
+                    "design (additive partials, filtered noise, and a baked-in bell on Return).\n"
+                    "No samples. Released with Klonk under the MIT license.\n\n"
+                    f"Regenerate with: python3 tools/generate.py Klonk.spoon/sounds --only={set_name}\n")
+    for key, (dur, noise, partials, gain) in keys.items():
+        if only and key not in only: continue
+        for v in range(1, VARIANTS.get(key, 1) + 1):
+            rng = random.Random(seed(set_name, key, v))
+            random.seed(seed(set_name, key, v, "noise"))
+            s = synth(dur, noise, jitter(partials, rng), gain)
+            if key == "enter" and DINGS.get(set_name):        # bake the bell in
+                f0, bdur, blev = DINGS[set_name]
+                random.seed(seed(set_name, "bell"))
+                s = mix(s, [x * blev for x in synth_bell(f0, bdur)])
+            name = f"{key}{v}.wav" if key in VARIANTS else f"{key}.wav"
+            write_wav(os.path.join(d, name), s)
+    print(f"  {set_name}: {len(os.listdir(d))} files")
+
 def main():
     flags = sys.argv[1:]
     args = [a for a in flags if not a.startswith("-")]
@@ -391,6 +420,8 @@ def main():
         for name in names:
             if name in instruments.MODELS:
                 instruments.render_model(base, name)
+            elif name in SETS:
+                render_synth_set(base, name, SETS[name])
             elif name in INSTRUMENTS:
                 saved = dict(INSTRUMENTS); INSTRUMENTS.clear(); INSTRUMENTS[name] = saved[name]
                 render_musical(base); INSTRUMENTS.update(saved)
@@ -408,22 +439,7 @@ def main():
     if only:
         print("  --mouse: adding click/clickup/rightclick/scroll only (key sounds untouched)")
     for set_name, keys in SETS.items():
-        d = os.path.join(base, set_name)
-        os.makedirs(d, exist_ok=True)
-        tag(d, "themed")
-        for key, (dur, noise, partials, gain) in keys.items():
-            if only and key not in only: continue
-            for v in range(1, VARIANTS.get(key, 1) + 1):
-                rng = random.Random(hash((set_name, key, v)))
-                random.seed(hash((set_name, key, v, "noise")))
-                s = synth(dur, noise, jitter(partials, rng), gain)
-                if key == "enter" and DINGS.get(set_name):        # bake the bell in
-                    f0, bdur, blev = DINGS[set_name]
-                    random.seed(hash((set_name, "bell")))
-                    s = mix(s, [x * blev for x in synth_bell(f0, bdur)])
-                name = f"{key}{v}.wav" if key in VARIANTS else f"{key}.wav"
-                write_wav(os.path.join(d, name), s)
-        print(f"  {set_name}: {len(os.listdir(d))} files")
+        render_synth_set(base, set_name, keys, only)
     render_mech(base, only)
     render_musical(base, only)
     if not only:

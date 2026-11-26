@@ -1,0 +1,5 @@
+# A fire crackling under crickets and a far-off wind (58.6 s, 25.2 s, 330 s).
+# About -27.4 dB mean.
+bed fire     0.9
+bed cricket  1.0
+bed wind     0.25

@@ -1,0 +1,28 @@
+IBM Selectric II with correcting tape, recorded by secretmojo on Freesound.
+
+Source: "Typewriter, IBM Selectric II", https://freesound.org/people/secretmojo/sounds/224012/
+License: CC0 1.0 Universal (public domain), https://creativecommons.org/publicdomain/zero/1.0/
+Audio used: the public HQ preview https://cdn.freesound.org/previews/224/224012_82274-hq.mp3
+Preview SHA-256: 07a7b323775cc6dd85b66282913afec9291afa6b0af4b1c8174b11f1809e857d
+Conversion: mono 44.1 kHz 16-bit WAV; edge fades and peak normalization only.
+Regenerate: python3 tools/build_typewriters.py --only ibm-selectric-ii
+
+Roles (seconds into the source recording):
+  backspace.wav   light escapement strike at 68.38s
+  click1.wav      strike at 66.33s
+  click2.wav      strike at 19.53s
+  click3.wav      strike at 43.75s
+  clickup.wav     first 50 ms of strike at 66.33s
+  down1.wav       strike at 22.09s
+  down2.wav       strike at 29.02s
+  down3.wav       strike at 34.24s
+  down4.wav       strike at 43.36s
+  down5.wav       strike at 59.57s
+  down6.wav       strike at 71.98s
+  down7.wav       strike at 82.54s
+  down8.wav       strike at 104.26s
+  enter.wav       fullest strike at 22.71s (no carrier return in this take)
+  rightclick.wav  strike at 18.10s
+  scroll1.wav     first 40 ms of strike at 22.09s
+  scroll2.wav     first 40 ms of strike at 29.02s
+  space.wav       light escapement strike at 31.05s

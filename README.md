@@ -229,10 +229,10 @@ rather than putting every recording into one oversized “samples” bucket:
 
 | Family | Sets | Character |
 |---|---|---|
-| Recorded keyboards | Cherry MX Black/Blue/Brown/Red, Everglide Crystal Purple/Oreo, Topre Purple Hybrid | real press **and release** recordings, including ABS/PBT variants |
+| Recorded keyboards | Cherry MX Black/Blue/Brown/Red, Everglide Crystal Purple/Oreo, Topre Purple Hybrid; typewriters `ibm-selectric-ii` and `olivetti-lettra-22` | real press **and release** recordings, including ABS/PBT variants; the typewriters are real machines, the Lettra with its margin bell, carriage return, and platen ratchet on scroll |
 | Interactive moods | performed: `live-chant` `orchestra-build` `film-score` `the-quest` `salon` `khoomei`; scenes: `harpsichord` `hard-drive-music-box` `bagpipe` `jazz-piano` `wurlitzer` `vibraphone` `kalimba` `slap-bass` `schmoove-guitar`; per key: `gregorian` | music that morphs and changes with your keyboard motion; performed sets and scenes follow your phrasing (tempo, held keys, a payoff on period or Return) |
 | DJ booth | `techno-build` `classic-house` `block-party` `reggaeton` `dub-techno` `big-beat` `acid-rave` | Tidal-pattern grooveboxes: a sentence is a build, Return is the drop, and every groove (and its tempo range) is yours to edit in Settings |
-| Fun sounds | `thock` `telegraph` `ping-pong` `tennis` `cinematic-starship` `tidepool` `forest-floor` `nasa-telemetry` `apollo-control` (bundled); `scratchy-quill` `star-voyage` `spark` `splash` (personal library) | themed input-sound worlds: creamy synthesized contact, a recorded telegraph sounder, plus cleared cinematic, nature, and mission-audio worlds |
+| Fun sounds | `thock` `telegraph` `ping-pong` `tennis` `cinematic-starship` `tidepool` `forest-floor` `nasa-telemetry` `apollo-control` `atomic-age` `classic-starship` `next-generation` `belt-console` (bundled); `scratchy-quill` `star-voyage` `spark` `splash` (personal library) | themed input-sound worlds: creamy synthesized contact, a recorded telegraph sounder, cleared cinematic, nature, and mission-audio worlds, plus four original synthesized spacecraft consoles from the 1950s to today |
 
 `console` and `crystal` were retired in October 2026; `calligraph` is now
 `scratchy-quill`, `jazzy` became `jazz-piano`, and the duplicate personal
@@ -506,7 +506,7 @@ keyboard where every key shows which sound it plays, a mouse cluster, and a
 library of all your sets and ambient sounds. It can also be started manually:
 
 ```sh
-python3 tools/studio.py          # then open http://127.0.0.1:8801
+python3 tools/studio.py          # then open http://127.0.0.1:8801 (Studio itself lives in Klonk.spoon/studio/)
 ```
 
 - **Click any key** (or just type in the test bar) to audition it; the detail
@@ -562,6 +562,22 @@ independent of the keystroke switch and resume across restarts. You can audition
 all bundled ambient sounds alongside the keyboard player on the
 [browser preview](https://giantravens.github.io/klonk/previews/gallery.html).
 
+**Scenes that never repeat.** A single short file loops audibly, so Klonk also
+plays *scenes*: `rainy-woods`, `campfire-night`, and `stormy-coast` layer three
+ambient sounds of different lengths, each looping on its own from a random point.
+They drift against each other, so the mix never lines up the same way twice. A
+scene is a small text file (`ambience.lua` documents the format), so write your
+own as `~/Music/Klonk/ambient/<name>.scene`:
+
+```text
+bed   rain        0.8      # an ambient sound by name, looping, at this gain
+bed   forest      0.5
+event owl.wav     0.7      # optional one-shots: a file beside the scene, or a name
+every 20 60                # seconds between one-shots, chosen at random
+```
+
+Scenes play in Klonk itself; the browser preview and Studio list single files only.
+
 ## Real recorded keyboards
 
 Ten real mechanism/material combinations now ship with Klonk, converted from the
@@ -595,22 +611,21 @@ Brown, and Holy Panda. **Recording credits:** the Cherry MX Blue and Cherry MX
 Brown packs are by [Hải Nguyễn](https://github.com/hainguyents13), creator of
 Mechvibes. The Holy Panda recordings are by
 [Thomas Lai](https://github.com/tplai/kbsim); [Rob Landers](https://github.com/withinboredom)
-adapted that pack for Mechvibes. You do not need to find or rearrange the audio yourself:
-`tools/import_pack.py` downloads a named pack, converts it to Klonk's WAV layout,
-and installs it in `~/Music/Klonk/keyboard/`. It can also download a CC0 typewriter
-bell and bake it into a set's Return:
+adapted that pack for Mechvibes. The Cherry MX, Everglide, and Topre packs from that library already ship with
+Klonk. To convert another pack, clone the library and run the converter; upstream
+now keeps its packs under `soundpacks/keyboard/`, the layout the converter reads:
 
 ```sh
-python3 tools/import_pack.py cherrymx-blue-pbt  blues
-python3 tools/import_pack.py cherrymx-brown-pbt browns
-python3 tools/import_pack.py holy-pandas        pandas
+git clone https://github.com/hainguyents13/mechvibes.git ~/src/mechvibes
+python3 tools/import_dx_keyboards.py --source ~/src/mechvibes cherrymx-red-abs
 ```
 
-Run those commands from the cloned Klonk repository. The importer handles both
-Mechvibes formats (single-file sprites and per-key "multi" packs). It requires
-`ffmpeg` (`brew install ffmpeg`). Imported audio lands in your personal library,
-never in this repo; reopen **Keyboard sounds** after import and the new set is
-ready to choose. The browser test page links back to this guide as well.
+It prints a manifest before converting, needs `ffmpeg` (`brew install ffmpeg`),
+and records the source commit and input hashes in the set's `SOURCE.txt`. The
+older single-sprite importer (`import_pack.py`) was retired in November 2026,
+when upstream rewrote its history and the `src/audio/` packs it fetched stopped
+existing; the Holy Panda pack went with them. For any other pile of recordings,
+use `tools/make_set.py` or `tools/slice_recording.py`.
 
 ## Tune the synthesized sets
 
@@ -651,7 +666,7 @@ python3 tools/build_gallery.py                 # rebuild the browser demo
   at `Klonk.voices`, default 6): a short recorded-keyboard clack resolves to a
   single crisp voice, while a long sample (kalimba, ping-pong, tennis) fans out
   and layers. Drop a `voices` file (one integer) in a set folder
-  to pin it — `import_pack.py` writes `1` so real keyboards stay crisp.
+  to pin it at that many voices.
 - **Mouse for free.** The same `eventtap` also taps left/right mouse and scroll.
   A click plays through a `click`→`down` fallback chain and a scroll through
   `scroll`→`up`, so every existing set voices the mouse with no new files. Scroll
@@ -708,23 +723,26 @@ python3 tools/build_gallery.py                 # rebuild the browser demo
   Panda recordings by [Thomas Lai](https://github.com/tplai/kbsim), adapted for
   Mechvibes by [Rob Landers](https://github.com/withinboredom). The MIT-licensed
   packs are converted and embedded in the browser test, not installed with the Spoon.
+- **Typewriters** (`Klonk.spoon/sounds/ibm-selectric-ii/`, `olivetti-lettra-22/`):
+  sliced by `tools/build_typewriters.py` from two CC0 Freesound recordings,
+  [IBM Selectric II](https://freesound.org/people/secretmojo/sounds/224012/) by
+  secretmojo and [Olivetti Lettra 22](https://freesound.org/people/keithpeter/sounds/123344/)
+  by keithpeter. The Selectric take has no carriage return (its bell is broken, the
+  recordist notes), so its Return is the fullest strike. Each set's `SOURCE.txt`
+  lists the preview hash and the second of the recording every sound came from.
 - **Bundled mechanism recordings** (`Klonk.spoon/sounds/cherrymx-*`,
   `Klonk.spoon/sounds/eg-*`, and `Klonk.spoon/sounds/topre-*`): converted from
   [Mechvibes DX's keyboard packs](https://github.com/hainguyents13/mechvibes-dx/tree/main/soundpacks/keyboard),
   copyright © 2026 [Hải Nguyễn](https://github.com/hainguyents13), MIT. Each
   set's `SOURCE.txt` records the exact upstream pack, commit, and input hashes.
-- **`import_pack.py`** downloads, into *your* machine, third-party audio you
-  should credit yourself: Mechvibes packs (MIT,
-  [hainguyents13/mechvibes](https://github.com/hainguyents13/mechvibes)) and a
-  CC0 typewriter bell (Hermes Precisa 305, recorded by Joseph SARDIN,
-  [bigsoundbank.com](https://bigsoundbank.com)).
 
 Built with [Hammerspoon](https://www.hammerspoon.org).
 
 ## Settings verification
 
 Run `lua tests/settings_test.lua`, `lua tests/presenter_test.lua`, and
-`lua tests/aerials_test.lua` (Aerial catalog, plan, sync, and download) for the
+`lua tests/aerials_test.lua` (Aerial catalog, plan, sync, and download), and
+`lua tests/ambience_test.lua` (layered ambient scenes) for the
 state-contract and Presenter regressions. `tests/settings_live.js` exercises the
 actual WKWebView controls, including silent previews, and restores the starting
 preferences in a `finally` block. Run it with the settings window open:

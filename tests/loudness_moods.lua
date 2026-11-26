@@ -1,4 +1,4 @@
--- Loudness check: how hot does every Interactive mood get at the speaker?
+-- Loudness check: how hot does every Interactive mood and DJ booth set get at the speaker?
 --
 -- Run inside Hammerspoon (silent: output is metered, then muted before the speaker):
 --   hs -q -c 'dofile("/path/to/klonk/tests/loudness_moods.lua")'
@@ -53,7 +53,8 @@ local function later(t, f) LOUDNESS_KEEP[#LOUDNESS_KEEP + 1] = hs.timer.doAfter(
 local moods = {}
 for _, name in ipairs(k:_sets()) do
   local wanted = not LOUDNESS_ONLY or hs.fnutils.contains(LOUDNESS_ONLY, name)
-  if k:_category(name) == "interactive" and k:_performerKind(k:_setDir(name)) and wanted then moods[#moods + 1] = name end
+  local cat = k:_category(name)   -- DJ booth grooveboxes perform through the same pages
+  if (cat == "interactive" or cat == "groovebox") and k:_performerKind(k:_setDir(name)) and wanted then moods[#moods + 1] = name end
 end
 
 local function finish()

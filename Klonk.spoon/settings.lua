@@ -124,7 +124,7 @@ return function(obj, resourceDir, options)
     local path = self:_ambientFile(name)
     requireValue(path ~= nil, "No playable preview was found for this sound.")
     self:_stopSettingsPreview()
-    local sound = hs.sound.getByFile(path)
+    local sound = self:_ambientPlayer(path, false)  -- plays a scene's layers too
     requireValue(sound ~= nil, "This sound could not be decoded.")
     if unmute then self:_setAudioMuted(false) end
     if self._ambientSound then self._ambientSound:stop() end

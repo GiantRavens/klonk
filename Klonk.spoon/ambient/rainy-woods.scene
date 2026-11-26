@@ -1,0 +1,6 @@
+# Rain in the woods: three beds of different lengths (58.7 s, 213 s, 12.8 s)
+# that drift against each other, so the mix never lines up the same way twice.
+# Gains bring the sum to about -25.5 dB mean, level with a single ambient file.
+bed rain        0.8
+bed forest      0.5
+bed synth-wind  0.18

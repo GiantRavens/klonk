@@ -222,6 +222,8 @@ let draft = null, editingRole = null;
 
 const $ = s => document.querySelector(s);
 const esc = s => encodeURIComponent(s);
+// Names come from folder and file names on disk: escape them before any innerHTML.
+const html = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 const setByName = n => STATE.sets.find(s => s.name === n);
 
 // ---- audio: cache per URL, clone to overlap (the browser's version of banks)
@@ -364,9 +366,9 @@ function showSet(set) {
     `adaptive voices (cap ${STATE.voiceCap})`;
   const isEnv = set.environment && !set.environment.error;
   $("#setmeta").innerHTML =
-    (isEnv ? `<span class="srcbadge">environment · remix of ${set.environment.base}</span>` : "") +
-    `<span class="badge">${set.category}</span>` +
-    `<span class="badge">${set.source}</span>` +
+    (isEnv ? `<span class="srcbadge">environment · remix of ${html(set.environment.base)}</span>` : "") +
+    `<span class="badge">${html(set.category)}</span>` +
+    `<span class="badge">${html(set.source)}</span>` +
     `<span class="badge">${nfiles} files</span>` +
     `<span class="badge">${voices}</span>` +
     meterHTML(set.character.flow, set.character.label) +
@@ -411,8 +413,8 @@ function showDetail(role) {
   let head = role;
   let chainTxt;
   if (ov) {
-    chainTxt = `remixed — playing ${ov.pool ? `the <b>${ov.pool}</b> pool` : `<b>${ov.file}</b>`}` +
-               ` from <b>${ov.set}</b> (unsaved until you save the environment)`;
+    chainTxt = `remixed — playing ${ov.pool ? `the <b>${html(ov.pool)}</b> pool` : `<b>${html(ov.file)}</b>`}` +
+               ` from <b>${html(ov.set)}</b> (unsaved until you save the environment)`;
   } else if (current.roles[role]) {
     chainTxt = `dedicated ${role} sounds in this set`;
   } else if (r.via) {
@@ -428,16 +430,16 @@ function showDetail(role) {
   for (const f of (r.files || [])) {
     const pips = "●".repeat(f.bank) + "○".repeat(Math.max(0, STATE.voiceCap - f.bank));
     const srcSet = ov ? ov.set : current.name;
-    rows += `<tr><td>${f.file}</td>` +
+    rows += `<tr><td>${html(f.file)}</td>` +
       `<td>${f.dur != null ? f.dur.toFixed(2) + "s" : "?"}</td>` +
       `<td>${f.analyzed ? (f.attack*100).toFixed(0) + "%" : "–"}</td>` +
       `<td>${f.analyzed ? f.ring.toFixed(2) + "s" : "–"}</td>` +
       `<td class="voicespips" title="voice bank size">${pips}</td>` +
-      `<td><button class="playbtn" data-set="${srcSet}" data-file="${f.file}" data-gain="${gain}">play</button></td></tr>`;
+      `<td><button class="playbtn" data-set="${html(srcSet)}" data-file="${html(f.file)}" data-gain="${gain}">play</button></td></tr>`;
   }
 
   d.innerHTML = `<h3>${head}` +
-      (ov ? `<span class="srcbadge">✎ from ${ov.set}</span>` +
+      (ov ? `<span class="srcbadge">✎ from ${html(ov.set)}</span>` +
             `<button class="playbtn" id="revert">revert</button>` : "") +
       `<button class="playbtn" id="swap" style="margin-left:auto">swap sound…</button></h3>` +
     `<div class="chain">${chainTxt}</div>` +
@@ -521,7 +523,7 @@ function renderDrawer(q) {
       const poolN = (s.roles[stem] || []).length;
       row.innerHTML =
         `<button class="playbtn pv">▶</button>` +
-        `<span class="fn">${f.file}</span>` +
+        `<span class="fn">${html(f.file)}</span>` +
         `<span class="st">${f.dur != null ? f.dur.toFixed(2) + "s" : ""}</span>` +
         (isGeneric && poolN > 1
           ? `<button class="use pool">use ${stem} pool (${poolN})</button>` : "") +
@@ -534,7 +536,7 @@ function renderDrawer(q) {
     }
   }
   if (!list.children.length)
-    list.innerHTML = `<div class="invhead">nothing matches "${q}"</div>`;
+    list.innerHTML = `<div class="invhead">nothing matches "${html(q)}"</div>`;
 }
 document.addEventListener("input", e => {
   if (e.target.id === "drawersearch") renderDrawer(e.target.value);
@@ -559,7 +561,7 @@ function renderDraftbar() {
   if (document.activeElement !== $("#draftname")) $("#draftname").value = draft.name || "";
   const ambientSel = $("#draftambient");
   ambientSel.innerHTML = `<option value="">none</option>` +
-    STATE.ambient.map(sound => `<option${sound.name === draft.ambient ? " selected" : ""}>${sound.name}</option>`).join("");
+    STATE.ambient.map(sound => `<option${sound.name === draft.ambient ? " selected" : ""}>${html(sound.name)}</option>`).join("");
   ambientSel.onchange = () => draft.ambient = ambientSel.value || null;
   const vSel = $("#draftvoices");
   vSel.innerHTML = `<option value="">auto</option>` +
@@ -607,8 +609,8 @@ function buildSide() {
     for (const s of sets) {
       const row = document.createElement("div");
       row.className = "setrow"; row.dataset.name = s.name;
-      row.innerHTML = `<span class="nm">${s.name}` +
-        (s.source !== "bundled" && cat !== "environment" ? `<small>${s.source}</small>` : "") + `</span>` +
+      row.innerHTML = `<span class="nm">${html(s.name)}` +
+        (s.source !== "bundled" && cat !== "environment" ? `<small>${html(s.source)}</small>` : "") + `</span>` +
         meterHTML(s.character.flow, s.character.label, true);
       row.onclick = () => showSet(s);
       box.appendChild(row);
@@ -620,10 +622,12 @@ function buildSide() {
     row.className = "ambientrow"; row.dataset.name = sound.name;
     const mins = sound.dur ? Math.round(sound.dur / 60) + "m" : "";
     row.innerHTML =
-      `<button class="icon prev" title="preview">▶</button>` +
-      `<span class="nm">${sound.name}</span><span class="dur">${mins}</span>` +
+      (sound.scene
+        ? `<button class="icon prev" title="a layered scene: plays in Klonk, not the browser" disabled>≈</button>`
+        : `<button class="icon prev" title="preview">▶</button>`) +
+      `<span class="nm">${html(sound.name)}</span><span class="dur">${mins}</span>` +
       `<button class="icon applyambient" title="play on Mac">⌘</button>`;
-    row.querySelector(".prev").onclick = () => toggleAmbient(sound, row);
+    if (!sound.scene) row.querySelector(".prev").onclick = () => toggleAmbient(sound, row);
     const applyButton = row.querySelector(".applyambient");
     applyButton.disabled = !(STATE.hs && STATE.hs.cli);
     applyButton.onclick = () => apply({ ambient: sound.name });
@@ -730,5 +734,9 @@ async function refresh(first) {
   }
 }
 refresh(true);
+// Studio shuts itself down after 30 minutes without a request. Editing a remix and
+// auditioning cached sounds can go that long without one, so an open tab says it
+// is still here; closing the tab is what lets the server go idle.
+setInterval(() => fetch("/api/ping").catch(() => {}), 5 * 60 * 1000);
 </script>
 </body></html>

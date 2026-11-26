@@ -11,11 +11,13 @@ local fixtures = {}
 local function catalog(path, tag, t) local f = io.open(path, "w"); f:write(tag); f:close(); fixtures[tag] = t end
 local UW, SP = "cat-uw", "cat-sp"
 local cats = { { id = UW, localizedNameKey = "AerialCategoryUnderwater" }, { id = SP, localizedNameKey = "AerialCategorySpace" } }
-local function asset(id, label, cat) return { id = id, accessibilityLabel = label, categories = { cat }, ["url-4K-SDR-240FPS"] = "https://cdn/" .. id } end
+local function asset(id, label, cat) return { id = id, accessibilityLabel = label, categories = { cat }, ["url-4K-SDR-240FPS"] = "https://sylvan.apple.com/Aerials/" .. id .. ".mov" } end
 catalog(root .. "/entries.json", "OLD", { categories = cats, assets = {
   asset("AAA1", "Palau Jellies", UW), asset("BBB2", "Old Name", UW), asset("EEE5", "Earth", SP) } })
 catalog(tmp .. "/wp/manifest/entries.json", "NEW", { categories = cats, assets = {
-  asset("CCC3", "Palau Jellies", UW), asset("DDD4", "Palau Jellies", UW), asset("BBB2", "Kelp", UW) } })
+  asset("CCC3", "Palau Jellies", UW), asset("DDD4", "Palau Jellies", UW), asset("BBB2", "Kelp", UW),
+  -- a tampered entry: the user-writable manifest pointing at a local file
+  { id = "FFF6", accessibilityLabel = "Planted", categories = { SP }, ["url-4K-SDR-240FPS"] = "file:///etc/passwd" } } })
 
 local executed, heads, tasks = {}, {}, {}
 local freeKB = 100 * 1024 * 1024
@@ -67,6 +69,8 @@ same(byId.bbb2.category, "Underwater", "category key stripped")
 same(byId.aaa1.file, "Aerial - Palau Jellies.mov", "first take unsuffixed")
 same(byId.ccc3.file, "Aerial - Palau Jellies 2.mov", "second take numbered")
 same(byId.ddd4.file, "Aerial - Palau Jellies 3.mov", "third take numbered")
+same(byId.fff6.url, nil, "non-Apple or non-HTTPS catalog URL dropped")
+same(byId.aaa1.url, "https://sylvan.apple.com/Aerials/AAA1.mov", "Apple HTTPS URL kept")
 
 -- On disk: AAA1 in Apple's SDR store (HDR ignored), CCC3 in the wallpaper
 -- store, and a real downloaded file already holds DDD4's name.
@@ -77,7 +81,10 @@ same(#cols, 2, "two collections"); same(cols[2].key, "Underwater", "sorted")
 same(cols[2].total, 4, "underwater total"); same(cols[2].missing, 1, "only Kelp missing")
 
 -- Sync links every take and never replaces a real file.
+-- A user's own link whose drive is unplugged dangles, but it is not ours to prune.
+sh("ln -s /Volumes/NotMounted/clip.mp4 " .. q(lib .. "/my clip.mp4"))
 same(k:_syncAerials(), 2, "two links")
+same(isLink(lib .. "/my clip.mp4"), true, "user's dangling link survives sync")
 same(isLink(lib .. "/Aerial - Palau Jellies.mov"), true, "take 1 linked")
 same(isLink(lib .. "/Aerial - Palau Jellies 2.mov"), true, "take 2 linked")
 same(isLink(lib .. "/Aerial - Palau Jellies 3.mov"), false, "real download kept")

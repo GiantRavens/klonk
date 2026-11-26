@@ -148,6 +148,8 @@ local SET_LIST = {
   { "eg-crystal-purple",       "Everglide Crystal Purple", "tactile, bright housing" },
   { "eg-oreo",                 "Everglide Oreo",           "tactile, muted" },
   { "topre-purple-hybrid-pbt", "Topre Purple Hybrid",      "electro-capacitive thock" },
+  { "ibm-selectric-ii",        "IBM Selectric II",         "the golf-ball electric, motor humming" },
+  { "olivetti-lettra-22",      "Olivetti Lettra 22",       "manual portable: margin bell, carriage return" },
   -- Interactive moods (music that follows your typing)
   { "film-score",              "Film score",               "an action theme that builds to the hit" },
   { "orchestra-build",         "Orchestra build",          "strings and brass swell to a cadence" },
@@ -183,6 +185,10 @@ local SET_LIST = {
   { "forest-floor",            "Forest floor",             "birdsong and small woodland texture" },
   { "nasa-telemetry",          "NASA telemetry",           "real Artemis mission radio texture" },
   { "apollo-control",          "Apollo mission control",   "historic NASA radio and launch texture" },
+  { "atomic-age",              "Atomic age",               "1950s ray-gun control room, launch fanfare" },
+  { "classic-starship",        "Analog starship",          "warm 1960s console tones and chimes" },
+  { "next-generation",         "Glass-panel starship",     "bright 1990s touch-panel pips" },
+  { "belt-console",            "Belt console",             "dark industrial spacecraft relays" },
   { "star-voyage",             "Star voyage (legacy)",     "a personal-library console experiment" },
   { "scratchy-quill",          "Scratchy quill",           "a quill scratching on paper" },
   { "spark",                   "Spark",                    "electric sparks" },
@@ -268,8 +274,8 @@ end
 
 -- A set's family comes from an optional one-word `category` file in its folder
 -- (same pattern as the `voices` override), written by tools/generate.py — the
--- generator knows what it synthesized — and tools/import_pack.py (recordings
--- of real switches). The menu groups by reading it, so there's no hardcoded
+-- generator knows what it synthesized — and the importers of real recordings
+-- (tools/import_dx_keyboards.py, tools/build_typewriters.py). The menu groups by reading it, so there's no hardcoded
 -- name→family map to drift; untagged or unknown sets land in "More sets".
 local CATEGORIES = {   -- menu and settings order
   { key = "keyboard",    label = "Recorded keyboards"     },
@@ -452,8 +458,13 @@ function obj:_sustainOff(fade)
   end)
 end
 
--- Ambient sounds are single loopable files (not folders). List their basenames
--- across all ambientDirs, de-duped and sorted, so the menu can offer them.
+-- Ambient sounds are loopable files, or .scene files that layer several of them
+-- (see ambience.lua). List their basenames across all ambientDirs, de-duped and
+-- sorted, so the menu can offer them.
+local function ambientExt(ext)
+  return ext == "wav" or ext == "mp3" or ext:match("^aif") ~= nil or ext == "m4a" or ext == "scene"
+end
+
 function obj:_ambientSounds()
   local seen, out = {}, {}
   for _, dir in ipairs(self.ambientDirs or {}) do
@@ -461,9 +472,7 @@ function obj:_ambientSounds()
     if hs.fs.attributes(dir) then
       for f in hs.fs.dir(dir) do
         local name, ext = f:match("^(.+)%.([^.]+)$")
-        if name and not f:match("^[._]")
-           and (ext == "wav" or ext == "mp3" or ext:match("^aif") or ext == "m4a")
-           and not seen[name] then
+        if name and not f:match("^[._]") and ambientExt(ext) and not seen[name] then
           seen[name] = true; out[#out + 1] = name
         end
       end
@@ -473,14 +482,23 @@ function obj:_ambientSounds()
   return out
 end
 
--- Resolve an ambient sound name to a file path (first ambientDir match wins).
-function obj:_ambientFile(name)
+-- Resolve an ambient sound name to a file path. An earlier ambientDir wins, and
+-- within one folder an audio file wins over a same-named .scene, so the answer
+-- never depends on directory listing order (Studio applies the same rule).
+-- audioOnly skips scenes entirely: a scene's beds and events are always files.
+function obj:_ambientFile(name, audioOnly)
   for _, dir in ipairs(self.ambientDirs or {}) do
     dir = expand(dir)
     if hs.fs.attributes(dir) then
+      local scene
       for f in hs.fs.dir(dir) do
-        if f:match("^(.+)%.[^.]+$") == name then return dir .. "/" .. f end
+        local base, ext = f:match("^(.+)%.([^.]+)$")
+        if base == name and ambientExt(ext) and not f:match("^[._]") then
+          if ext ~= "scene" then return dir .. "/" .. f end
+          scene = dir .. "/" .. f
+        end
       end
+      if scene and not audioOnly then return scene end
     end
   end
 end
@@ -496,9 +514,9 @@ function obj:_playAmbient(name)
   if not name or self._audioMuted then return end
   local path = self:_ambientFile(name)
   if not path then self._ambient = nil; return end
-  local s = hs.sound.getByFile(path)
+  local s = self:_ambientPlayer(path, true)       -- a looped file, or a layered scene
   if s then
-    s:loopSound(true); s:volume(self._ambientVol); s:play()
+    s:volume(self._ambientVol); s:play()
     self._ambientSound = s
   else
     self._ambient = nil
@@ -568,7 +586,9 @@ local AERIAL_WP   = os.getenv("HOME") .. "/Library/Application Support/com.apple
 
 -- Quote a basename as a JS double-quoted string (hs.json.encode rejects bare
 -- strings); assigning it to video.src lets the browser resolve spaces/Unicode.
-local function jsString(s) return '"' .. s:gsub('[\\"]', '\\%0') .. '"' end
+local function jsString(s)
+  return '"' .. s:gsub('[\\"]', '\\%0'):gsub("\n", "\\n"):gsub("\r", "\\r") .. '"'
+end
 
 function obj:_wpDir() return expand(self.wallpaperDirs[1]) end
 
@@ -615,14 +635,16 @@ function obj:_syncAerials()
       end
     end
   end
-  -- Prune symlinks that are dangling (target gone) OR stale "Aerial - …" links
-  -- not (re)created this run — the latter clears duplicates left behind when an
-  -- aerial gains a better name. Real files (drops and downloads) are kept.
+  -- Prune only the links this sync owns (every one is named "Aerial - …"): those
+  -- now dangling, and stale ones not (re)created this run, which clears duplicates
+  -- left behind when an aerial gains a better name. A user's own link is never
+  -- touched, even when it dangles because its external drive is unplugged. Real
+  -- files (drops and downloads) are kept.
   for f in hs.fs.dir(dir) do
     local p  = dir .. "/" .. f
     local la = hs.fs.symlinkAttributes(p)
-    if la and la.mode == "link" then
-      if not hs.fs.attributes(p) or (f:match("^Aerial %- ") and not seen[f]) then
+    if la and la.mode == "link" and f:match("^Aerial %- ") then
+      if not hs.fs.attributes(p) or not seen[f] then
         os.remove(p)
       end
     end
@@ -1056,8 +1078,9 @@ function obj:_ambientSource(name)
   return "legacy"
 end
 
+-- Studio ships inside the Spoon (studio/), so `cp -r Klonk.spoon` includes it.
 function obj:_studioScriptPath()
-  return hs.fs.pathToAbsolute(hs.spoons.resourcePath("../tools/studio.py"))
+  return hs.fs.pathToAbsolute(hs.spoons.resourcePath("studio/studio.py"))
 end
 
 local function pythonPath()
@@ -1092,7 +1115,7 @@ function obj:_openStudio()
     if status == 200 then hs.urlevent.openURL(url); return end
     local script = self:_studioScriptPath()
     if not script or not hs.fs.attributes(script) then
-      hs.alert.show("Klonk Studio is unavailable — tools/studio.py was not found")
+      hs.alert.show("Klonk Studio is unavailable — Klonk.spoon/studio/studio.py was not found")
       return
     end
     local python = pythonPath()
@@ -1106,11 +1129,17 @@ function obj:_openStudio()
     -- launchd-hosted process belongs to the GUI bootstrap session, so Studio's
     -- hs CLI can call back into Hammerspoon; a direct hs.task child cannot.
     hs.execute("/bin/launchctl remove " .. shellQuote(STUDIO_LABEL) .. " >/dev/null 2>&1")
+    -- Logs live in the user's own Logs folder, not a shared /tmp path.
+    -- --launchd-label lets Studio remove this job when it shuts itself down
+    -- after 30 idle minutes (launchd respawns a submitted job that just exits).
+    local logs = os.getenv("HOME") .. "/Library/Logs/Klonk"
+    hs.fs.mkdir(os.getenv("HOME") .. "/Library/Logs"); hs.fs.mkdir(logs)
     local command = table.concat({
       "/bin/launchctl submit -l", shellQuote(STUDIO_LABEL),
       "-p", shellQuote(python),
-      "-o /tmp/klonk-studio.out -e /tmp/klonk-studio.err --",
+      "-o", shellQuote(logs .. "/studio.out"), "-e", shellQuote(logs .. "/studio.err"), "--",
       shellQuote(python), shellQuote(script), "--port 8801",
+      "--launchd-label", shellQuote(STUDIO_LABEL),
     }, " ")
     local output, ok, reason, code = hs.execute(command)
     self._studioLaunchTelemetry = {
@@ -1468,6 +1497,7 @@ end
 -- Load bundled UI beside this file, including when the Spoon is symlinked.
 local resourceDir = debug.getinfo(1, "S").source:sub(2):match("^(.*[/\\])") or "./"
 dofile(resourceDir .. "aerials.lua")(obj, { root = AERIAL_ROOT, wallpaperStore = AERIAL_WP })
+dofile(resourceDir .. "ambience.lua")(obj)
 obj._loadedAt = os.time()                 -- tests compare this with file times to catch stale code
 dofile(resourceDir .. "performer.lua")(obj, resourceDir)
 dofile(resourceDir .. "settings.lua")(obj, resourceDir, {

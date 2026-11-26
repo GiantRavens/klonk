@@ -17,8 +17,20 @@ return function(obj, options)
   local HEAD_TIMEOUT = 20                   -- seconds before a plan settles with unknown sizes
   -- curl aborts itself below 16 KB/s for 2 minutes: the stall detector lives in
   -- the tool, not in a Lua timer.
-  local CURL_ARGS = { "-fsSL", "--retry", "3", "--retry-delay", "5", "--connect-timeout", "20",
+  -- --proto pins HTTPS, redirects included, as a second line behind appleURL().
+  local CURL_ARGS = { "-fsSL", "--proto", "=https", "--proto-redir", "=https",
+    "--retry", "3", "--retry-delay", "5", "--connect-timeout", "20",
     "--speed-limit", "16384", "--speed-time", "120", "-C", "-" }
+
+  -- Catalog URLs are only trusted when they point at Apple over HTTPS. One of the
+  -- two catalogs sits in the user's Library, writable by any process running as
+  -- the user, so a swapped-in file:// or third-party URL is dropped here, before
+  -- the size probe or the download ever sees it.
+  local function appleURL(u)
+    if type(u) ~= "string" then return nil end
+    local host = u:match("^https://([%w%.%-]+)/")
+    if host and (host == "apple.com" or host:sub(-10) == ".apple.com") then return u end
+  end
 
   local function catKey(k) return (k or ""):gsub("^AerialCategory", "") end
 
@@ -44,7 +56,7 @@ return function(obj, options)
               local id = a.id:lower()
               if not byId[id] then order[#order + 1] = id end
               byId[id] = { id = id, name = (a.accessibilityLabel or a.id):gsub("[/:]", "-"),
-                category = cats[(a.categories or {})[1]] or "Other", url = a["url-4K-SDR-240FPS"] }
+                category = cats[(a.categories or {})[1]] or "Other", url = appleURL(a["url-4K-SDR-240FPS"]) }
             end
           end
         end

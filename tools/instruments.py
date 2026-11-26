@@ -848,6 +848,11 @@ def match_loudness(files, target_db=TARGET_DB, ceiling=0.95):
     return out
 
 
+# The sci-fi consoles play one sound per key (Fun sounds); the other models are
+# instruments whose scenes perform phrases (Interactive moods).
+CONSOLE_MODELS = {"atomic-age", "classic-starship", "next-generation", "belt-console"}
+
+
 def render_model(base, name):
     fn, about = MODELS[name]
     d = os.path.join(base, name)
@@ -857,7 +862,7 @@ def render_model(base, name):
     files = match_loudness(fn(d))
     for stem, samples in files.items():
         write_wav(os.path.join(d, stem + ".wav"), samples)
-    tag(d, "interactive")
+    tag(d, "themed" if name in CONSOLE_MODELS else "interactive")
     with open(os.path.join(d, "SOURCE.txt"), "w") as f:
         f.write(f"Set '{name}' built by tools/instruments.py.\n\n{about}\nRegenerate with: "
                 f"python3 tools/generate.py Klonk.spoon/sounds --only={name}\n")

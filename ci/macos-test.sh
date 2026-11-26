@@ -61,6 +61,10 @@ fi
 
 if [ "$have_gui" -ne 1 ]; then
   unv "no GUI/Aqua session with Hammerspoon — Tier 2 skipped (expected in GitHub Actions)"
+elif [ "$(sysctl -n kern.hv_vmm_present 2>/dev/null)" != "1" ] && [ "${KLONK_CI_ALLOW_HOST:-}" != "1" ]; then
+  # Tier 2 reinstalls the Spoon, edits ~/.hammerspoon/init.lua, and kills
+  # Hammerspoon: VM only, so a run on a working Mac cannot clobber its setup.
+  unv "not a virtual machine — Tier 2 skipped (it rewrites the Hammerspoon setup; KLONK_CI_ALLOW_HOST=1 overrides)"
 else
   HSHOME="$(dscl . -read /Users/#$GUI_UID NFSHomeDirectory 2>/dev/null | awk '{print $2}')"
   HSHOME="${HSHOME:-/Users/admin}"

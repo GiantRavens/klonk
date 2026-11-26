@@ -1,0 +1,28 @@
+Olivetti Lettra 22 manual portable, recorded by keithpeter on Freesound.
+
+Source: "typewriter-olivetti-lettra-22.wav", https://freesound.org/people/keithpeter/sounds/123344/
+License: CC0 1.0 Universal (public domain), https://creativecommons.org/publicdomain/zero/1.0/
+Audio used: the public HQ preview https://cdn.freesound.org/previews/123/123344_1848966-hq.mp3
+Preview SHA-256: 41a11f984f5894977a1a2c3c14d06b0038a90132f322f8c44d0d0c00cc448da2
+Conversion: mono 44.1 kHz 16-bit WAV; edge fades and peak normalization only, plus a gentle downward expander on the quiet carriage-return passage.
+Regenerate: python3 tools/build_typewriters.py --only olivetti-lettra-22
+
+Roles (seconds into the source recording):
+  backspace.wav   light escapement strike at 26.58s
+  click1.wav      strike at 94.36s
+  click2.wav      strike at 44.05s
+  click3.wav      strike at 78.20s
+  clickup.wav     platen knob ratchet at 5.33s
+  down1.wav       strike at 23.14s
+  down2.wav       strike at 36.86s
+  down3.wav       strike at 43.19s
+  down4.wav       strike at 57.71s
+  down5.wav       strike at 69.67s
+  down6.wav       strike at 74.60s
+  down7.wav       strike at 82.72s
+  down8.wav       strike at 91.86s
+  enter.wav       margin-bell strike at 42.32s, then carriage return at 76.27s from 0.42s
+  rightclick.wav  line-space lever at 76.27s
+  scroll1.wav     platen knob ratchet at 5.16s
+  scroll2.wav     platen knob ratchet at 5.35s
+  space.wav       light escapement strike at 18.81s

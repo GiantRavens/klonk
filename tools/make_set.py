@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Turn a folder of one-shot samples into a klonk sound set.
 
-Where `import_pack.py` slices Mechvibes keyboard sprites, this generalizes to
+Where `import_dx_keyboards.py` slices Mechvibes keyboard sprites, this generalizes to
 ANY pile of short recordings — paper crinkles, ping-pong bounces, sparks,
 splashes, and console blips — and maps them onto klonk's filename convention, mouse
 voices included:
@@ -73,7 +73,7 @@ def write_wav(out, name, s):
 
 
 def synth_bell(f0=784, dur=0.6, level=0.30):
-    """Compact inharmonic struck-bell — an optional Return ding (shared with import_pack)."""
+    """Compact inharmonic struck-bell — an optional Return ding."""
     import random
     random.seed(1)
     parts = [(1, .30, .60), (2, .45, .50), (2.40, .35, .42), (3, .22, .34), (4.05, .30, .30)]

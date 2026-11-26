@@ -19,6 +19,7 @@ SOUND_DIRS = [
 OUT = os.path.join(ROOT, "previews", "gallery.html")
 AMBIENT_DIR = os.path.join(ROOT, "Klonk.spoon", "ambient")
 AMBIENT_EXTS = {".wav", ".mp3", ".m4a", ".aif", ".aiff"}
+GALLERY_CATEGORIES = {"keyboard", "samples", "themed"}   # "samples" = pre-2.3 name for keyboard
 
 def datauri(path):
     with open(path, "rb") as f:
@@ -31,6 +32,14 @@ for sounds_dir in SOUND_DIRS:
     for name in sorted(os.listdir(sounds_dir)):
         d = os.path.join(sounds_dir, name)
         if not os.path.isdir(d) or name.startswith((".", "_")) or name in sets:
+            continue
+        # Only sets that play one recorded sound per key belong here. Interactive
+        # moods and DJ booth grooveboxes perform phrases in Klonk; their raw WAVs
+        # would misrepresent them and quadruple the page (28 MB vs ~10 MB).
+        # Untagged folders (the preview-only recordings) count as keyboards.
+        cat_file = os.path.join(d, "category")
+        category = open(cat_file).read().strip().lower() if os.path.exists(cat_file) else "keyboard"
+        if category not in GALLERY_CATEGORIES:
             continue
         entry = {"down": [], "up": []}
         for f in sorted(os.listdir(d)):
@@ -68,6 +77,13 @@ FAMILY = {
     "eg-crystal-purple": "recorded · Everglide Crystal Purple",
     "eg-oreo": "recorded · Everglide Oreo",
     "topre-purple-hybrid-pbt": "recorded · Topre Purple Hybrid / PBT",
+    "ibm-selectric-ii": "recorded · IBM Selectric II typewriter",
+    "olivetti-lettra-22": "recorded · Olivetti Lettra 22 manual typewriter",
+    "atomic-age": "synth · 1950s control room", "classic-starship": "synth · analog console",
+    "next-generation": "synth · glass panel", "belt-console": "synth · industrial relays",
+    "cinematic-starship": "recorded · CC0 sci-fi effects", "tidepool": "recorded · shore",
+    "forest-floor": "recorded · woodland", "nasa-telemetry": "recorded · NASA radio",
+    "apollo-control": "recorded · NASA historical",
     "vibraphone": "musical · pentatonic", "kalimba": "musical · pentatonic",
     "harpsichord": "musical · physical model", "jazz-piano": "musical · sampled upright",
     "schmoove-guitar": "musical · plucked strings",
