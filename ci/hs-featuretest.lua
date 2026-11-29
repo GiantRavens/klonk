@@ -75,7 +75,17 @@ _G._klonkT.main = hs.timer.doAfter(0.5, function()
   -- is the safe assertion here.
   local kTap = false
   pcall(function() kTap = (K._tap ~= nil) and K._tap:isEnabled() end)
-  emit("KLONK_TAP", P(kTap), kTap and "Klonk event tap present + enabled" or "Klonk tap missing/disabled")
+  -- Event taps only work once the user grants Accessibility. A clean VM can't
+  -- grant it (SIP keeps the system TCC db read-only), so without the grant
+  -- these checks are UNVERIFIABLE, not FAIL.
+  local AX = false
+  pcall(function() AX = hs.accessibilityState() end)
+  local NOAX = "needs the Accessibility grant a user clicks on first run; not granted in this VM"
+  if AX then
+    emit("KLONK_TAP", P(kTap), kTap and "Klonk event tap present + enabled" or "Klonk tap missing/disabled")
+  else
+    emit("KLONK_TAP", "UNVERIFIABLE", NOAX)
+  end
 
   -- documented teardown, THEN a synthetic-event probe (safe: Klonk no longer listening)
   local stopped = pcall(function() K:stop() end)
@@ -98,7 +108,11 @@ _G._klonkT.main = hs.timer.doAfter(0.5, function()
     if fired or tries >= 10 then
       _G._klonkT.inner:stop()
       pcall(function() if probe then probe:stop() end end)
-      emit("EVENT_TAP", P(fired), "synthetic keyDown seen by probe tap="..tostring(fired).." (after "..tries.." tries)")
+      if AX then
+        emit("EVENT_TAP", P(fired), "synthetic keyDown seen by probe tap="..tostring(fired).." (after "..tries.." tries)")
+      else
+        emit("EVENT_TAP", "UNVERIFIABLE", NOAX)
+      end
       emit("DONE", "PASS", "manifest complete")
     end
   end)
