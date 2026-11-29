@@ -42,7 +42,7 @@ LUA
 
 echo "restarting Hammerspoon so it loads the config"
 sudo pkill -x Hammerspoon 2>/dev/null; sleep 2
-sudo launchctl asuser "$GUI_UID" open -a Hammerspoon
+sudo launchctl asuser "$GUI_UID" open -a /Applications/Hammerspoon.app
 sleep 5
 echo "Hammerspoon running: $(pgrep -x Hammerspoon >/dev/null && echo yes || echo NO)"
 

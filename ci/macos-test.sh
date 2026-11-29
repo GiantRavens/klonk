@@ -92,7 +92,7 @@ else
 
   # restart the Hammerspoon app in the GUI session -> reloads config -> runs manifest
   sudo pkill -x Hammerspoon 2>/dev/null; sleep 2
-  sudo launchctl asuser "$GUI_UID" open -a Hammerspoon
+  sudo launchctl asuser "$GUI_UID" open -a /Applications/Hammerspoon.app
   # manifest appends incrementally, ending with a DONE line; poll up to 40s
   for _ in $(seq 1 40); do grep -q '^CHECK DONE' "$ART/klonk-result.txt" 2>/dev/null && break; sleep 1; done
 
