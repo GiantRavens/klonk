@@ -8,7 +8,7 @@
 #           steps, then exercise real features via the running Hammerspoon.
 #
 # MACOS_TEST_TIERS=1 runs Tier 1 only (the pre-commit hook); the pre-push hook
-# runs both tiers in a clean VM through macvm-gate (see ci/README.md).
+# runs both tiers in a clean VM through macfactory-gate (see ci/README.md).
 #
 # Exit non-zero if any check FAILs. UNVERIFIABLE is reported distinctly and does
 # NOT fail the run (brief: unverifiable != passed, but != failed either).

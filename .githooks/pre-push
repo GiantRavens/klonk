@@ -1,12 +1,17 @@
 #!/bin/bash
 # Before push: run ci/macos-test.sh (both tiers) in a throwaway clean-Mac VM,
-# on the exact commits being pushed, through macvm-gate (repo: code/macvm).
-# Bypass on purpose: git push --no-verify
-gate="${MACVM_GATE:-$(command -v macvm-gate || true)}"
-[ -n "$gate" ] || gate="$(git rev-parse --show-toplevel)/../macvm/macvm-gate"
-if [ ! -x "$gate" ]; then
-  echo "pre-push: VM tests SKIPPED: macvm-gate not found (set MACVM_GATE or clone macvm next to this repo)" >&2
-  [ "${MACVM_REQUIRED:-}" = "1" ] && exit 1
+# on the exact commits being pushed, through macfactory-gate
+# (https://github.com/GiantRavens/macfactory). Bypass on purpose: git push --no-verify
+top="$(git rev-parse --show-toplevel)"
+gate="${MACFACTORY_GATE:-${MACVM_GATE:-}}"
+[ -n "$gate" ] || gate="$(command -v macfactory-gate || command -v macvm-gate || true)"
+for g in "$top/../macfactory/macfactory-gate" "$top/../macvm/macvm-gate"; do
+  [ -n "$gate" ] || { [ -x "$g" ] && gate="$g"; }
+done
+if [ -z "$gate" ] || [ ! -x "$gate" ]; then
+  echo "pre-push: VM tests SKIPPED: macfactory-gate not found" >&2
+  echo "pre-push:   to run them: git clone https://github.com/GiantRavens/macfactory next to this repo, or set MACFACTORY_GATE" >&2
+  [ "${MACFACTORY_REQUIRED:-${MACVM_REQUIRED:-}}" = "1" ] && exit 1
   exit 0
 fi
 exec "$gate" pre-push "$@"

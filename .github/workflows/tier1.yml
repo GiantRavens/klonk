@@ -1,0 +1,13 @@
+name: tier1
+# Tier 1 of ci/macos-test.sh (headless) on a hosted macOS runner. Tier 2 needs
+# a clean-Mac VM and runs in the pre-push gate (ci/README.md).
+on: [push, pull_request]
+jobs:
+  tier1:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: standalone lua for the presenter unit test
+        run: brew install lua
+      - name: Tier 1
+        run: MACOS_TEST_TIERS=1 ci/macos-test.sh
