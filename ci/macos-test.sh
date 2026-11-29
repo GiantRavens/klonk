@@ -7,6 +7,9 @@
 #   Tier 2 (needs the GUI Hammerspoon; VM only): follow the DOCUMENTED install
 #           steps, then exercise real features via the running Hammerspoon.
 #
+# MACOS_TEST_TIERS=1 runs Tier 1 only (the pre-commit hook); the pre-push hook
+# runs both tiers in a clean VM through macvm-gate (see ci/README.md).
+#
 # Exit non-zero if any check FAILs. UNVERIFIABLE is reported distinctly and does
 # NOT fail the run (brief: unverifiable != passed, but != failed either).
 set -uo pipefail
@@ -59,7 +62,9 @@ if [ -e /dev/console ] && [ -d /Applications/Hammerspoon.app ] && who | grep -q 
   have_gui=1
 fi
 
-if [ "$have_gui" -ne 1 ]; then
+if [ "${MACOS_TEST_TIERS:-all}" = "1" ]; then
+  echo "SKIP  Tier 2 not requested (MACOS_TEST_TIERS=1: quick pre-commit check)"
+elif [ "$have_gui" -ne 1 ]; then
   unv "no GUI/Aqua session with Hammerspoon — Tier 2 skipped (expected in GitHub Actions)"
 elif [ "$(sysctl -n kern.hv_vmm_present 2>/dev/null)" != "1" ] && [ "${KLONK_CI_ALLOW_HOST:-}" != "1" ]; then
   # Tier 2 reinstalls the Spoon, edits ~/.hammerspoon/init.lua, and kills

@@ -1,0 +1,12 @@
+#!/bin/bash
+# Before push: run ci/macos-test.sh (both tiers) in a throwaway clean-Mac VM,
+# on the exact commits being pushed, through macvm-gate (repo: code/macvm).
+# Bypass on purpose: git push --no-verify
+gate="${MACVM_GATE:-$(command -v macvm-gate || true)}"
+[ -n "$gate" ] || gate="$(git rev-parse --show-toplevel)/../macvm/macvm-gate"
+if [ ! -x "$gate" ]; then
+  echo "pre-push: VM tests SKIPPED: macvm-gate not found (set MACVM_GATE or clone macvm next to this repo)" >&2
+  [ "${MACVM_REQUIRED:-}" = "1" ] && exit 1
+  exit 0
+fi
+exec "$gate" pre-push "$@"
