@@ -107,6 +107,76 @@ short range before committing the entire clip.
 AC. Your pick, speed, and this toggle all persist and restore at login — klonk
 launches with Hammerspoon, so there's no separate startup item.
 
+### Backdrop reels from films
+
+Only some shots in a film work as a moving desktop: wide, dramatic, with no one
+talking to camera. Two tools find those shots and cut them into a slow,
+seamless reel.
+
+**1. Find and pick the shots — `tools/backdrop_reel.py`** (runs on futhark, next
+to the media library, on the GPU). Every stage is resumable and writes into a
+work directory, by default `~/.cache/klonk-backdrops/<slug>/`:
+
+| Stage | What it does |
+|---|---|
+| `plan` | Probes the source and prints a manifest with predictions; writes nothing heavy |
+| `proxy` | 540p SDR proxy (HDR tone-mapped), frame-accurate to the source |
+| `shots` | Shot boundaries (PySceneDetect AdaptiveDetector) |
+| `speech` | Dialogue detection (Silero VAD) — talking people are the anti-pattern, not people |
+| `score` | Per-shot sensors (letterbox, crop-to-fill window, faces, CLIP shot scale, motion), hard rejects with reasons, a score for the rest |
+| `sheet` | Review page `sheet/index.html`: thumbnails, hover previews, **Select machine picks**, **Export picks.json** |
+| `pick` | Machine picks (`machine-picks.json`): survivors CLIP rates at least 50% "wide" |
+| `segments` | Cuts the picked shots from the 4K source and writes `segments.json` |
+| `eval` | Scores the rules against hand-picked ranges (`--ranges '3:16-4:16,16:19-'`) |
+| `run` | `plan` through `sheet` in order |
+
+```sh
+tools/backdrop_reel.py run "/mnt/ulfberht/media/movies/<film>.mkv" \
+    --work ~/.cache/klonk-backdrops/<slug>
+tools/backdrop_reel.py segments --work ~/.cache/klonk-backdrops/<slug> --budget 6
+```
+
+`--budget 6` keeps the best-scoring picks that fit a 6-minute reel on screen and puts
+them back in film order. A reel does not need the whole film: 6 minutes is about 26
+shots spread across the film, long enough that the loop goes unnoticed on a desktop, and
+it renders about 2.7 times faster than all picks. For variety, rotate reels from several films
+with **Change desktop**. `--limit N` (the N best shots) is kept for quick trial reels.
+
+`--min-shot` is in source seconds (default 1.5 s, which is 6 s on screen at the
+4x slowdown). Picks on the review page live in the browser's localStorage until
+you press **Export picks.json**, so export before switching machines.
+
+**2. Build and render the reel — `tools/backdrop_resolve.py`** (runs inside
+Resolve's scripting MCP on mjolnir). It reads `segments.json` and builds a
+timeline at 2880x1864: crop-to-fill, 4x Speed Warp slow motion, long shots
+trimmed to their middle 15 s, short Cross Dissolves, a Dip to Black when the
+color jump between shots is large, and fades at both ends so Klonk's loop
+restarts through black. Each MCP call must finish within 60 s, so `"action"`
+is `"build"`, then `"render"`, then `"status"` polls until the render is done.
+Renders land in `<work>/renders/`.
+
+Without the MCP, `tools/backdrop_resolve_run.py` drives the same builder from a
+shell on the Resolve machine (Resolve Studio, with **Preferences ▸ System ▸
+General ▸ External scripting using: Local**):
+
+```sh
+tools/backdrop_resolve_run.py build  --spec <work>/segments.json --timeline full
+tools/backdrop_resolve_run.py render --spec <work>/segments.json
+tools/backdrop_resolve_run.py wait   --spec <work>/segments.json   # exits 0 when Complete
+```
+
+**Requirements and limits today.** The selector uses an NVIDIA GPU (NVDEC/CUDA
+for the proxy, `hevc_nvenc` for segments). Speed Warp and external scripting
+need **DaVinci Resolve Studio**. The crop targets one display aspect (`--aspect`,
+default 2880/1864). Render time is the bottleneck: Speed Warp at 4x runs at
+about 24x real time on an M-series MacBook Air, so a 17-minute reel takes about
+6 hours. Play the result from a folder on the internal disk: a clip on an
+external volume (even through a symlink) can fail to load in the backdrop view,
+and today that failure shows only as black.
+
+Movie-derived output is for personal use and never goes in this repo; the work
+directories stay outside it.
+
 ---
 
 ## Install

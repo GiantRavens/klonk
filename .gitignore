@@ -5,3 +5,4 @@ __pycache__/
 .punchlist/config.yaml
 tasks/
 # personal imported sets live in ~/.klonk/sounds, never in the repo
+.trash/
