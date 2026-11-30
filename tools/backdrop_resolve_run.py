@@ -18,7 +18,9 @@ exits 0 only for Complete. `build` exits non-zero unless every segment became a
 timeline clip with its speed applied and every join got its transition.
 
 Extra builder options (factor, fps, width, height, max_play, dissolve, dip,
-dip_de, edge_fade, media, render_codec) pass through as --opt key=value.
+dip_de, edge_fade, media, render_codec, quality = render bitrate in kbit/s, default 40000)
+pass through as --opt key=value. A non-default fps renders in its own project ("... 23.976p"),
+so pass the same --opt fps to render, status and wait.
 """
 import argparse
 import json
@@ -108,7 +110,15 @@ def main():
 
     if a.action == "wait":
         while True:
-            res = run_action(resolve, {**opts, "action": "status"})
+            try:
+                res = run_action(resolve, {**opts, "action": "status"})
+            except RuntimeError as e:
+                if "RESOLVE_BUSY" not in str(e):
+                    raise
+                # Another reel's project is rendering, so ours is not; look again later.
+                print(f"WAIT {time.strftime('%H:%M:%S')} {e}", flush=True)
+                time.sleep(a.poll)
+                continue
             jobs = res.get("jobs") or []
             job = jobs[-1] if jobs else {}
             st = job.get("JobStatus")

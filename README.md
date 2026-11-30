@@ -125,7 +125,7 @@ work directory, by default `~/.cache/klonk-backdrops/<slug>/`:
 | `speech` | Dialogue detection (Silero VAD) — talking people are the anti-pattern, not people |
 | `score` | Per-shot sensors (letterbox, crop-to-fill window, faces, CLIP shot scale, motion), hard rejects with reasons, a score for the rest |
 | `sheet` | Review page `sheet/index.html`: thumbnails, hover previews, **Select machine picks**, **Export picks.json** |
-| `pick` | Machine picks (`machine-picks.json`): survivors CLIP rates at least 50% "wide" |
+| `pick` | Machine picks (`machine-picks.json`): survivors CLIP rates at least 50% "wide", starting after `film_start` (default 90 s, past the studio logos; set it in `meta.json` for a film whose opening shot matters) |
 | `segments` | Cuts the picked shots from the 4K source and writes `segments.json` |
 | `eval` | Scores the rules against hand-picked ranges (`--ranges '3:16-4:16,16:19-'`) |
 | `run` | `plan` through `sheet` in order |
@@ -647,6 +647,80 @@ every 20 60                # seconds between one-shots, chosen at random
 ```
 
 Scenes play in Klonk itself; the browser preview and Studio list single files only.
+
+### Ambient beds from a film's score — `tools/ambient_generator.py`
+
+The audio companion to [backdrop reels](#backdrop-reels-from-films). A reel slows a
+film's best shots 8x into a moving desktop; this finds the film's best music and
+stretches it 8x into a long, held-note ambient loop: same pitch, no rhythm, chords
+that hang. Strings and choir come out sounding like slow synth pads. The loop goes in
+`~/Music/Klonk/ambient/` and plays from the **Ambient sound** card like any other.
+
+```sh
+# WORK is a backdrop_reel.py work folder: its proxy and speech stages must have run
+uv run --script tools/ambient_generator.py make WORK --name dune-score
+cp WORK/music/dune-score.m4a ~/Music/Klonk/ambient/
+```
+
+`make` is `select` then `stretch`. Run them on their own to tune: `select` again with
+another `--budget` or `--max-per-run` takes seconds, and `stretch SOURCE OUT --start S
+--dur D` stretches any audio or video file by hand, film or not.
+
+**1. Select: find the music worth stretching.** The stretch keeps a sound's pitches
+and throws away its timing. Tonal music becomes held chords. Anything noisy
+(explosions, cannon, engines, surf, screaming) becomes a louder smear of noise, and
+silence stays silent. So the tool cuts the film's audio into 5-second cells and
+rejects, in order, any cell that:
+
+| Verdict | Test |
+|---|---|
+| before film | starts before `film_start` in `meta.json` (default 90 s): studio logos carry their own fanfares |
+| speech | overlaps dialogue found by `backdrop_reel.py speech` (0.5 s margin) |
+| quiet | is below −50 dBFS |
+| noisy | has spectral flatness ≥ 0.03, the measure of noise versus tone |
+| sfx | scores ≥ 0.15 on an effects label (explosion, gunfire, screaming, engine…) |
+| not music | scores below 0.35 on every music label |
+
+The last two use [AST](https://huggingface.co/MIT/ast-finetuned-audioset-10-10-0.4593),
+an audio classifier trained on AudioSet's 527 sound labels. The noise test is what makes
+it work: the classifier called the *Master and Commander* battle "Music" (correctly:
+there is score under the cannon), but its flatness of 0.053 marks it as mud. Tuned on
+passages judged by ear, scores sit around 0.002–0.007 and battles at 0.05.
+
+Kept cells join into runs. A single rejected cell inside a run is bridged, and runs
+shorter than 20 s are dropped. Runs rank by length × how much more musical than
+effects-like they are. The best are taken until 270 s of source (36 minutes once
+stretched), at most 90 s from any one run so the loop draws on several scenes, then
+put back in film order. `WORK/music/candidates.json` lists every cell's verdict and
+scores, so you can see why any moment was or wasn't used.
+
+**2. Stretch: [Paulstretch](https://hypermammut.sourceforge.net/paulstretch/)** (Paul
+Nasca's extreme time-stretch). Each overlapping slice of audio keeps its spectrum
+and gets random phases, so pitch stays put while time expands.
+
+- **Centre channel dropped.** A 7.1 or 5.1 track is downmixed without the centre
+  channel, where films carry dialogue.
+- **0.5 s slices** (`--window`). Each harmony stays clean and the melody keeps its
+  shape. Two-second slices smear successive chords into each other, which sounds
+  dissonant.
+- **8x** (`--stretch`), to match the reels. Effects-heavy audio doesn't improve at 2x
+  or 4x: it is a selection problem, not a stretch setting.
+- **Each scene stretched on its own,** then matched in loudness, so a quiet scene
+  doesn't arrive 20 dB under a loud one.
+- **Joined with a dip.** An 8 s fade out, 1 s of silence, an 8 s fade in, so two
+  scenes in different keys never sound together. It's the audio twin of the reel's
+  dip to black, and the loop wraps the same way. A single span instead loops
+  seamlessly with a crossfade.
+- Peak set to −1 dBFS; written as 24-bit FLAC plus a 256 kbps AAC `.m4a` for Klonk.
+
+*Dune* (2021) is a good example. From 1,865 cells it kept 522 and chose three scenes:
+the stillsuit tent at night, Paul's vision of Chani on the dune, and the end credits.
+The result is 35 minutes of Zimmer's voices and drones, slowed to near-stillness.
+
+The first run on a film decodes its soundtrack (15–70 minutes for a 7.1 TrueHD track)
+and classifies it (about 30 minutes on CPU). Both are cached in `WORK/music/`.
+Like the reels, the loops are derived from the film: make them from media you own,
+for your own use.
 
 ## Real recorded keyboards
 

@@ -771,7 +771,7 @@ def cmd_sheet(work: Path, top_n: int):
         rngs = json.loads(tp.read_text())["ranges"]
         data["truth"] = [s["id"] for s in shots if any(
             min(s["t1"], b) - max(s["t0"], a) > 0.5 * (s["t1"] - s["t0"]) for a, b in rngs)]
-    data["auto"] = [s["id"] for s in machine_picks(sc)]
+    data["auto"] = [s["id"] for s in machine_picks(sc, work)]
     n_c = sum(1 for s in shots if not s["reject"])
     sub = (f"{len(sc['shots'])} shots · {n_c} candidates · crop to "
            f"{meta['aspect']:.2f}:1 · hover to preview, click to pick")
@@ -800,18 +800,35 @@ def pick_export(sc: dict, shots: list, title: str, slug: str) -> dict:
                       for s in sorted(shots, key=lambda s: s["t0"])]}
 
 
-def machine_picks(sc: dict) -> list:
-    return [s for s in sc["shots"] if not s["reject"] and (s.get("wide") or 0) >= PICK_WIDE]
+# Studio and distributor logos open most films (M&C 2026-11-29: Miramax's Manhattan waterfront
+# was picked as a "wide" shot at 26 s). They run 15-20 s each, two to four of them, between black
+# gaps; measured logo sequences ended by 66 s (M&C, Blade Runner, Barry Lyndon, Dune). Nothing that
+# starts before film_start is picked. A film with a longer run of logos, or one that opens on its
+# best shot, sets meta.json "film_start" (seconds) by hand.
+HEAD_GUARD_S = 90.0
+
+
+def film_start(work: Path) -> float:
+    """Read the live meta.json, not scores.json's copy, so a hand-set film_start applies at once."""
+    return float(json.loads((work / "meta.json").read_text()).get("film_start", HEAD_GUARD_S))
+
+
+def machine_picks(sc: dict, work: Path) -> list:
+    t = film_start(work)
+    return [s for s in sc["shots"] if not s["reject"] and (s.get("wide") or 0) >= PICK_WIDE
+            and s["t0"] >= t]
 
 
 def cmd_pick(work: Path):
     sc = json.loads((work / "scores.json").read_text())
-    sel = machine_picks(sc)
+    sel = machine_picks(sc, work)
     out = pick_export(sc, sel, Path(sc["meta"]["source"]).stem, work.name)
     (work / "machine-picks.json").write_text(json.dumps(out, indent=2))
     src = sum(s["t1"] - s["t0"] for s in sel)
+    head = [s["id"] for s in sc["shots"] if not s["reject"] and (s.get("wide") or 0) >= PICK_WIDE
+            and s["t0"] < film_start(work)]
     event(work, "pick.finish", rules=sc.get("rules"), wide_min=PICK_WIDE, shots=len(sel),
-          source_s=round(src))
+          source_s=round(src), film_start=film_start(work), dropped_head=head)
 
 
 # --------------------------------------------------------------------------- segments
@@ -846,7 +863,8 @@ def budget_picks(picks: list, budget_s: float, fps: float) -> tuple[list, float]
 
 
 def cmd_segments(work: Path, limit: int | None, picks_file: Path | None,
-                 budget_min: float | None = None, spec_name: str = "segments.json"):
+                 budget_min: float | None = None, spec_name: str = "segments.json",
+                 frame: str = "fill"):
     sc = json.loads((work / "scores.json").read_text())
     meta, pr = sc["meta"], sc["meta"]["probe"]
     pf = picks_file or work / "machine-picks.json"
@@ -902,7 +920,7 @@ def cmd_segments(work: Path, limit: int | None, picks_file: Path | None,
                     "score": p.get("score")})
     (work / spec_name).write_text(json.dumps(
         {"film": Path(meta["source"]).stem, "slug": work.name, "aspect": meta["aspect"],
-         "fps": fps, "segments": out}, indent=2))
+         "fps": fps, "frame": frame, "segments": out}, indent=2))
     short = [s["id"] for s in out if s["frames"] != s["frames_expected"]]
     event(work, "segments.finish", seconds=round(time.time() - t0w), ok=len(out),
           failed=failed, frame_mismatch=len(short),
@@ -1146,6 +1164,9 @@ def main():
                     help="theme: keep shots at least this much closer to the theme than to a film frame")
     ap.add_argument("--allow-dialogue", action="store_true",
                     help="theme: keep shots with dialogue (rejected by default)")
+    ap.add_argument("--frame", choices=["fill", "letterbox"], default="fill",
+                    help="segments: reel framing for the Resolve build; fill crops each shot to the "
+                         "screen, letterbox keeps the film's whole frame with bars")
     ap.add_argument("--spec-name", default="segments.json",
                     help="segments: name of the spec written beside segments/ (one per reel)")
     ap.add_argument("--budget", type=float, metavar="MIN",
@@ -1168,7 +1189,7 @@ def main():
     if a.stage in ("sheet", "run"):
         cmd_sheet(a.work, a.top)
     if a.stage == "segments":
-        cmd_segments(a.work, a.limit, a.picks, a.budget, a.spec_name)
+        cmd_segments(a.work, a.limit, a.picks, a.budget, a.spec_name, a.frame)
     if a.stage == "embed":
         cmd_embed(a.work)
     if a.stage == "theme":

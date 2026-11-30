@@ -8,7 +8,7 @@ motion, dissolves, and the render.
 Run inside Resolve's scripting MCP (run_script_unsafe), which pre-injects
 `resolve`:
 
-    OPTS = {"spec": "/Volumes/mjolnir-notebook/projects/klonk-backdrops/<slug>/segments.json",
+    OPTS = {"spec": "/path/to/work/<slug>/segments.json",
             "timeline": "trial 1", "action": "build"}        # or "render" / "status"
     exec(open(".../klonk/tools/backdrop_resolve.py").read())
 
@@ -44,8 +44,14 @@ EDGE_FADE_S = float(O.get("edge_fade", 1.0))
 spec_path = O["spec"]
 base = os.path.dirname(spec_path)
 spec = json.load(open(spec_path))
+# Framing: "fill" crops each shot to the screen (crop_src, the default); "letterbox" fits the
+# whole source frame and keeps the film's own aspect, bars above and below (A/B 2026-11-29).
+FRAME = spec.get("frame") or O.get("frame", "fill")
 pm = resolve.GetProjectManager()  # noqa: F821
 proj_name = f"klonk backdrop - {spec['slug']}"
+# A project's frame rate is fixed once it holds media, so another rate gets its own project.
+if TL_FPS != "47.952":
+    proj_name += f" {TL_FPS}p"
 render_dir = os.path.join(base, "renders")
 result = {"project": proj_name}
 
@@ -62,6 +68,12 @@ def open_project():
     p = pm.GetCurrentProject()
     if p and p.GetName() == proj_name:
         return p, False
+    # Never switch away from a project that is rendering. Resolve refuses the
+    # LoadProject anyway, and the fallback CreateProject then fails with a
+    # misleading "CreateProject failed" (seen 2026-11-28 when a wait on a
+    # finished reel polled while the next reel rendered).
+    if p and p.IsRenderingInProgress():
+        raise RuntimeError(f"RESOLVE_BUSY: '{p.GetName()}' is rendering; not switching to '{proj_name}'")
     # Saving "Untitled Project" asks for a name in a dialog; headless (futhark
     # -nogui) nobody answers it and the API call blocks forever. Only save a
     # project that already has a name.
@@ -70,7 +82,8 @@ def open_project():
     p = pm.LoadProject(proj_name)
     if p:
         return p, False
-    p = pm.CreateProject(proj_name, O.get("media", "/Volumes/mjolnir-notebook/resolve/Media"))
+    media = O.get("media")                    # project media folder; Resolve's default when unset
+    p = pm.CreateProject(proj_name, media) if media else pm.CreateProject(proj_name)
     if not p:
         raise RuntimeError("CreateProject failed")
     for k, v in {"timelineFrameRate": TL_FPS,
@@ -149,6 +162,8 @@ def build():
         z = max(TL_W / (fit * cw), TL_H / (fit * ch))
         pan = (sw / 2 - (cx + cw / 2)) * fit * z
         tilt = ((cy + ch / 2) - sh / 2) * fit * z
+        if FRAME == "letterbox":                # whole frame, fitted: no zoom, centred
+            z, pan, tilt = 1.0, 0.0, 0.0
         item.SetProperty("ZoomGang", True)
         item.SetProperty("ZoomX", z)
         item.SetProperty("ZoomY", z)
@@ -191,7 +206,7 @@ def render():
     ok = p.SetRenderSettings({"SelectAllFrames": True, "TargetDir": render_dir,
                               "CustomName": name, "FormatWidth": TL_W, "FormatHeight": TL_H,
                               "FrameRate": float(TL_FPS), "ExportVideo": True,
-                              "ExportAudio": False, "VideoQuality": 40000})
+                              "ExportAudio": False, "VideoQuality": int(O.get("quality", 40000))})
     job = p.AddRenderJob()
     started = p.StartRendering([job])
     result.update({"format_ok": fmt_ok, "settings_ok": ok, "job": job, "started": started,
