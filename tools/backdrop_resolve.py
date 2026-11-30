@@ -13,7 +13,7 @@ Run inside Resolve's scripting MCP (run_script_unsafe), which pre-injects
     exec(open(".../klonk/tools/backdrop_resolve.py").read())
 
 Each call must finish inside the MCP's 60 s limit, so the render is started by
-one call and polled by later ones ("status").
+one call and polled by later ones ("status", which never switches projects).
 
 Edit decisions (all in timeline frames):
   - every clip at 100/FACTOR % speed, Speed Warp (Metal) motion estimation
@@ -214,7 +214,14 @@ def render():
 
 
 def status():
-    p, _ = open_project()
+    # Read-only: never LoadProject. A poll that switched projects landed in the middle of another
+    # session's work in Resolve (2026-11-29). Report the jobs only while our project is current.
+    p = pm.GetCurrentProject()
+    cur = p.GetName() if p else None
+    result["current_project"] = cur
+    if cur != proj_name:
+        result["waiting"] = f"Resolve is on {cur!r}, not {proj_name!r}"
+        return
     jobs = p.GetRenderJobList() or []
     result["jobs"] = [{"id": j.get("JobId"), "name": j.get("OutputFilename"),
                        **(p.GetRenderJobStatus(j.get("JobId")) or {})} for j in jobs]
