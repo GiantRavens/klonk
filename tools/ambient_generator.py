@@ -123,12 +123,24 @@ SFX_WORDS = ["Explosion", "Gunshot, gunfire", "Artillery fire", "Machine gun", "
 
 
 def load_mono16k(src: Path, stream: int) -> np.ndarray:
+    # Everything becomes stereo inside the filter graph, then mono. An output "-ac 2" here would
+    # override the pan and emit interleaved stereo read as mono at twice the length (2001, 11-29).
     dm = downmix(src, stream)
-    af = (dm[1] + "," if dm[0] == "-af" else "") + "pan=mono|c0=0.5*c0+0.5*c1"
+    af = (dm[1] if dm[0] == "-af" else "aformat=channel_layouts=stereo") + ",pan=mono|c0=0.5*c0+0.5*c1"
     raw = subprocess.run(["ffmpeg", "-nostdin", "-v", "error", "-i", str(src), "-map", f"0:a:{stream}",
-                          *(["-ac", "2"] if dm[0] == "-ac" else []), "-af", af, "-ar", str(SEL_SR),
-                          "-f", "f32le", "-"], check=True, capture_output=True).stdout
+                          "-af", af, "-ar", str(SEL_SR), "-f", "f32le", "-"],
+                         check=True, capture_output=True).stdout
     return np.frombuffer(raw, dtype=np.float32)
+
+
+def check_length(x: np.ndarray, src: Path, cache: Path):
+    """Silent-failure detector: decoded audio must match the container's duration (2%)."""
+    dur = float(subprocess.run(["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0",
+                                str(src)], check=True, capture_output=True, text=True).stdout.strip())
+    got = len(x) / SEL_SR
+    if abs(got - dur) > 0.02 * dur:
+        sys.exit(f"STALLED: decoded audio is {got:.0f} s but {src.name} runs {dur:.0f} s "
+                 f"(ratio {got / dur:.2f}); {cache} is wrong: set it and ast_cells.json aside and rerun")
 
 
 def flatness(seg: np.ndarray) -> float:
@@ -177,6 +189,7 @@ def cmd_select(work: Path, budget: float, cell: float, min_run: float, max_per_r
     else:
         x = load_mono16k(Path(meta["source"]), stream)
         np.save(cache, x.astype(np.float16))
+    check_length(x, Path(meta["source"]), cache)
     ast_cache = out / "ast_cells.json"
     scored = json.loads(ast_cache.read_text()) if ast_cache.exists() else {}
     t_load = time.time() - t0
