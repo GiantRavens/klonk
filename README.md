@@ -148,7 +148,8 @@ you press **Export picks.json**, so export before switching machines.
 
 **2. Build and render the reel — `tools/backdrop_resolve.py`** (runs inside
 Resolve's scripting MCP on mjolnir). It reads `segments.json` and builds a
-timeline at 2880x1864: crop-to-fill, 4x Speed Warp slow motion, long shots
+timeline at 3840x2160, the size of Apple's own video backdrops (the macOS viewer fills or
+letterboxes at display time): crop-to-fill, 4x Speed Warp slow motion, long shots
 trimmed to their middle 15 s, short Cross Dissolves, a Dip to Black when the
 color jump between shots is large, and fades at both ends so Klonk's loop
 restarts through black. Each MCP call must finish within 60 s, so `"action"`
@@ -167,8 +168,8 @@ tools/backdrop_resolve_run.py wait   --spec <work>/segments.json   # exits 0 whe
 
 **Requirements and limits today.** The selector uses an NVIDIA GPU (NVDEC/CUDA
 for the proxy, `hevc_nvenc` for segments). Speed Warp and external scripting
-need **DaVinci Resolve Studio**. The crop targets one display aspect (`--aspect`,
-default 2880/1864). Render time is the bottleneck: Speed Warp at 4x runs at
+need **DaVinci Resolve Studio**. The crop targets one aspect (`--aspect`,
+default 16:9; `segments` refits crops scored for another aspect). Render time is the bottleneck: Speed Warp at 4x runs at
 about 24x real time on an M-series MacBook Air, so a 17-minute reel takes about
 6 hours. Play the result from a folder on the internal disk: a clip on an
 external volume (even through a symlink) can fail to load in the backdrop view,

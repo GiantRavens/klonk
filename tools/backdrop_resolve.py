@@ -34,7 +34,7 @@ import time
 O = dict(OPTS)  # noqa: F821  (injected by the caller)
 FACTOR = float(O.get("factor", 4))
 TL_FPS = str(O.get("fps", "47.952"))
-TL_W, TL_H = int(O.get("width", 2880)), int(O.get("height", 1864))
+TL_W, TL_H = int(O.get("width", 3840)), int(O.get("height", 2160))   # Apple's backdrop size
 MAX_PLAY_S = float(O.get("max_play", 15.0))
 DISSOLVE_S = float(O.get("dissolve", 1.0))
 DIP_S = float(O.get("dip", 1.5))
@@ -81,6 +81,13 @@ def open_project():
         pm.SaveProject()
     p = pm.LoadProject(proj_name)
     if p:
+        # Resolution is set at creation; a project made at another size (2880x1864 before
+        # 2026-11-30) is moved to this one, or the run stops rather than render the old size.
+        want = {"timelineResolutionWidth": str(TL_W), "timelineResolutionHeight": str(TL_H),
+                "timelineOutputResolutionWidth": str(TL_W), "timelineOutputResolutionHeight": str(TL_H)}
+        for k, v in want.items():
+            if p.GetSetting(k) != v and not p.SetSetting(k, v):
+                raise RuntimeError(f"RESOLUTION_LOCKED: {proj_name} {k}={p.GetSetting(k)}, wanted {v}")
         return p, False
     media = O.get("media")                    # project media folder; Resolve's default when unset
     p = pm.CreateProject(proj_name, media) if media else pm.CreateProject(proj_name)

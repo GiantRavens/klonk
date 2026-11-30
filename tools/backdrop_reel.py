@@ -46,7 +46,9 @@ import urllib.request
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
-DEFAULT_ASPECT = 2880 / 1864          # built-in Retina display on Mjolnir
+# Apple's own video backdrops are 3840x2160; render the same shape and let the macOS viewer fill
+# or letterbox at display time (captain, 2026-11-30). Was 2880/1864, one Mac's panel.
+DEFAULT_ASPECT = 3840 / 2160
 MIN_SHOT_SECONDS = 1.5               # source seconds; x4 slowdown = 6 s on screen
 FACE_REJECT_FRAC = 0.02               # any face covering >2% of the active frame
 SAMPLE_FRACS = (0.15, 0.5, 0.85)
@@ -261,6 +263,21 @@ def crop_window(gray, rect, aspect):
     center = (aw - cw) / 2
     left = 0.5 * best + 0.5 * center            # lean toward detail, never hug an edge
     return [x0 + left, y0, cw, ah]
+
+
+def refit_crop(crop, rect, aspect):
+    """A crop scored for another aspect, refitted to `aspect`: same centre (which carries the
+    detail-weighted choice), largest window of that shape inside the picture rect."""
+    cx, cy, cw, ch = crop
+    if abs(cw / ch - aspect) < 0.01 * aspect:
+        return crop
+    x0, y0, x1, y1 = rect
+    aw, ah = x1 - x0, y1 - y0
+    w, h = (aw, aw / aspect) if aw / ah <= aspect else (ah * aspect, ah)
+    mx, my = cx + cw / 2, cy + ch / 2
+    left = min(max(mx - w / 2, x0), x1 - w)
+    top = min(max(my - h / 2, y0), y1 - h)
+    return [round(left, 1), round(top, 1), round(w, 1), round(h, 1)]
 
 
 def cmd_score(work: Path):
@@ -864,7 +881,7 @@ def budget_picks(picks: list, budget_s: float, fps: float) -> tuple[list, float]
 
 def cmd_segments(work: Path, limit: int | None, picks_file: Path | None,
                  budget_min: float | None = None, spec_name: str = "segments.json",
-                 frame: str = "fill"):
+                 frame: str = "fill", aspect: float = DEFAULT_ASPECT):
     sc = json.loads((work / "scores.json").read_text())
     meta, pr = sc["meta"], sc["meta"]["probe"]
     pf = picks_file or work / "machine-picks.json"
@@ -911,7 +928,7 @@ def cmd_segments(work: Path, limit: int | None, picks_file: Path | None,
             ["ffprobe", "-v", "error", "-count_packets", "-select_streams", "v:0",
              "-show_entries", "stream=nb_read_packets", "-of", "csv=p=0", str(f)],
             capture_output=True, text=True).stdout.strip().split(",")[0] or 0)
-        cx, cy, cw, ch = p["crop"]
+        cx, cy, cw, ch = refit_crop(p["crop"], p.get("rect") or [0, 0, *sc["frame"]], aspect)
         out.append({"id": p["id"], "file": f.name, "src_t0": round(a, 4), "src_t1": round(b, 4),
                     "frames": got, "frames_expected": nframes, "fps": fps,
                     "src_w": pr["width"], "src_h": pr["height"], "hdr": pr["hdr"],
@@ -919,7 +936,7 @@ def cmd_segments(work: Path, limit: int | None, picks_file: Path | None,
                     "lab_in": p.get("lab_in"), "lab_out": p.get("lab_out"),
                     "score": p.get("score")})
     (work / spec_name).write_text(json.dumps(
-        {"film": Path(meta["source"]).stem, "slug": work.name, "aspect": meta["aspect"],
+        {"film": Path(meta["source"]).stem, "slug": work.name, "aspect": round(aspect, 4),
          "fps": fps, "frame": frame, "segments": out}, indent=2))
     short = [s["id"] for s in out if s["frames"] != s["frames_expected"]]
     event(work, "segments.finish", seconds=round(time.time() - t0w), ok=len(out),
@@ -1189,7 +1206,7 @@ def main():
     if a.stage in ("sheet", "run"):
         cmd_sheet(a.work, a.top)
     if a.stage == "segments":
-        cmd_segments(a.work, a.limit, a.picks, a.budget, a.spec_name, a.frame)
+        cmd_segments(a.work, a.limit, a.picks, a.budget, a.spec_name, a.frame, a.aspect)
     if a.stage == "embed":
         cmd_embed(a.work)
     if a.stage == "theme":
