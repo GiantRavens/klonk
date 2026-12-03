@@ -1,2 +1,9 @@
-# GitHub language stats (linguist): the preview gallery is a generated page, not source.
+# GitHub language stats (linguist). Klonk is a Hammerspoon spoon written in Lua; these do not decide its language:
+# the generated preview gallery,
 previews/** linguist-generated
+# the performer's sample and scene data (audio and note tables packed as .js),
+Klonk.spoon/performer/** linguist-generated
+# the spoon's small HTML settings and studio pages,
+*.html linguist-documentation
+# and the offline media pipelines (backdrop reels, ambient loops) that feed it.
+tools/** linguist-detectable=false
