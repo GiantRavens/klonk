@@ -26,7 +26,7 @@ local obj = {}
 obj.__index = obj
 
 obj.name = "Klonk"
-obj.version = "2.5"
+obj.version = "2.6"
 obj.author = "Skip Levens"
 obj.homepage = "https://github.com/giantravens/klonk"
 obj.license = "MIT - https://opensource.org/licenses/MIT"
@@ -80,9 +80,10 @@ obj._mousePool = nil -- that set's pools when it differs from the key set
 obj._scroll = true
 obj._vol   = 0.7
 obj._lastScroll = 0
-obj._ambient      = nil -- current ambient sound name (nil = none)
-obj._ambientSound = nil -- the looping hs.sound object
-obj._ambientVol   = 0.5
+obj._ambientOn      = false -- master: is the ambient mix playing?
+obj._ambientMix     = {}    -- ordered list of sound names in the mix (the checked sounds)
+obj._ambientVols    = {}    -- name -> volume (0..1), remembered even when a sound is unchecked
+obj._ambientPlayers = {}    -- name -> live looping player, present only while playing
 obj._recentSets = {}
 obj._recentAmbient = {}
 obj._recentWallpapers = {}
@@ -503,24 +504,86 @@ function obj:_ambientFile(name, audioOnly)
   end
 end
 
--- Swap the looping ambient sound. name=nil stops it. hs.sound loops natively,
--- so the sound plays on repeat under everything else — it's fully
--- independent of the keyboard switch, but covered by the top-level audio mute.
-function obj:_playAmbient(name)
-  if self._ambientSound then self._ambientSound:stop(); self._ambientSound = nil end
-  self._ambient = name
-  if name then hs.settings.set("klonk.lastambient", name) end
-  self:_rememberRecent("_recentAmbient", "klonk.recentambient", name)
-  if not name or self._audioMuted then return end
+-- Ambient is a MIX: zero or more sounds layered at once, each looping on its own
+-- at its own level. `_ambientMix` is the chosen set (the checked sounds);
+-- `_ambientVols[name]` is each sound's level, remembered even while it is unchecked;
+-- `_ambientPlayers[name]` is its live player, present only while the mix is actually
+-- sounding. hs.sound loops natively, so each layer plays on repeat under everything
+-- else — independent of the keyboard switch, but covered by the top-level audio mute.
+-- A layer may itself be a .scene (ambience.lua), which layers again internally.
+
+local function listContains(list, value)
+  for _, item in ipairs(list) do if item == value then return true end end
+  return false
+end
+local function listRemove(list, value)
+  for i, item in ipairs(list) do if item == value then table.remove(list, i); return true end end
+  return false
+end
+
+function obj:_ambientVolFor(name)
+  local v = self._ambientVols[name]
+  return (type(v) == "number" and v == v) and v or 0.5
+end
+
+-- Start one layer sounding now. The caller has decided the mix should play
+-- (master on, not muted). Idempotent. Returns false if the file is gone.
+function obj:_startAmbientLayer(name)
+  if self._ambientPlayers[name] then return true end
   local path = self:_ambientFile(name)
-  if not path then self._ambient = nil; return end
-  local s = self:_ambientPlayer(path, true)       -- a looped file, or a layered scene
-  if s then
-    s:volume(self._ambientVol); s:play()
-    self._ambientSound = s
-  else
-    self._ambient = nil
+  if not path then return false end
+  local s = self:_ambientPlayer(path, true)        -- a looped file, or a layered scene
+  if not s then return false end
+  s:volume(self:_ambientVolFor(name)); s:play()
+  self._ambientPlayers[name] = s
+  return true
+end
+
+function obj:_stopAmbientLayer(name)
+  local s = self._ambientPlayers[name]
+  if s then s:stop(); self._ambientPlayers[name] = nil end
+end
+
+function obj:_stopAllAmbient()
+  for _, s in pairs(self._ambientPlayers) do s:stop() end
+  self._ambientPlayers = {}
+end
+
+-- The one reconciler: make the live players match (master on) × (not muted) ×
+-- (mix membership). Called after any change to the mix, master, or mute.
+function obj:_applyAmbient()
+  if not (self._ambientOn and not self._audioMuted) then self:_stopAllAmbient(); return end
+  local inMix = {}
+  for _, name in ipairs(self._ambientMix) do
+    inMix[name] = true
+    self:_startAmbientLayer(name)
   end
+  for name in pairs(self._ambientPlayers) do
+    if not inMix[name] then self:_stopAmbientLayer(name) end
+  end
+end
+
+-- Add or remove one sound from the mix. Ticking a sound means "play it", so it
+-- turns the master on; unticking the last sound turns the master off. The level
+-- is kept across unchecks so re-adding a sound restores how loud it was.
+function obj:_setAmbientMember(name, inMix)
+  if inMix then
+    if not listContains(self._ambientMix, name) then self._ambientMix[#self._ambientMix + 1] = name end
+    if self._ambientVols[name] == nil then self._ambientVols[name] = 0.5 end
+    self:_rememberRecent("_recentAmbient", "klonk.recentambient", name)
+    hs.settings.set("klonk.lastambient", name)
+    self._ambientOn = true
+  else
+    listRemove(self._ambientMix, name)
+    if #self._ambientMix == 0 then self._ambientOn = false end
+  end
+  self:_applyAmbient()
+end
+
+function obj:_setAmbientLayerVolume(name, v)
+  self._ambientVols[name] = v
+  local s = self._ambientPlayers[name]
+  if s then s:volume(v) end
 end
 
 -- Menu-bar icon: the Klonk mark (a wooden tent mallet striking a toy drum,
@@ -1060,8 +1123,9 @@ function obj:_refresh()
   hs.settings.set("klonk.clickset", self._clickSet)
   hs.settings.set("klonk.set", self._set)
   hs.settings.set("klonk.vol", self._vol)
-  hs.settings.set("klonk.ambient", self._ambient)
-  hs.settings.set("klonk.ambientvol", self._ambientVol)
+  hs.settings.set("klonk.ambienton", self._ambientOn)
+  hs.settings.set("klonk.ambientmix", self._ambientMix)
+  hs.settings.set("klonk.ambientvols", self._ambientVols)
 end
 
 function obj:_ambientSource(name)
@@ -1200,10 +1264,10 @@ function obj:_setAudioMuted(muted)
   if muted then
     self:_stopKeyboardAudio()
     self:_stopSettingsPreview()
-    if self._ambientSound then self._ambientSound:stop(); self._ambientSound = nil end
-  elseif self._ambient then
-    self:_playAmbient(self._ambient)
   end
+  -- Muted stops every ambient layer; unmuted resumes the whole mix. The mix and
+  -- its per-layer levels are kept either way (mute never forgets your choices).
+  self:_applyAmbient()
   if self._performerVolume then self:_performerVolume() end
   self:_refresh()
 end
@@ -1302,9 +1366,24 @@ function obj:start()
   local savedSet = hs.settings.get("klonk.set")
   local selected = SET_ALIASES[savedSet] or savedSet
   self._set = selected and self:_setDir(selected) and selected or (self:_sets()[1] or "thock")
-  -- Read the pre-2.2 keys once so existing selections survive the terminology
-  -- migration; all subsequent writes use the new ambient keys above.
-  self._ambientVol = hs.settings.get("klonk.ambientvol") or hs.settings.get("klonk.bedvol") or 0.5
+  -- Ambient mix: restore the chosen sounds, their per-layer levels, and the
+  -- master. If none are stored, migrate the single pre-mix ambient sound (and
+  -- its one volume) into a one-sound mix so an upgrade keeps playing what it had.
+  self._ambientMix = settingsList("klonk.ambientmix")
+  local savedVols = hs.settings.get("klonk.ambientvols")
+  self._ambientVols = type(savedVols) == "table" and savedVols or {}
+  self._ambientPlayers = {}
+  self._ambientOn = hs.settings.get("klonk.ambienton")
+  if self._ambientMix[1] == nil then
+    local legacyName = hs.settings.get("klonk.ambient") or hs.settings.get("klonk.bed")
+    if legacyName then
+      self._ambientMix = { legacyName }
+      self._ambientVols[legacyName] = self._ambientVols[legacyName]
+        or hs.settings.get("klonk.ambientvol") or hs.settings.get("klonk.bedvol") or 0.5
+      if self._ambientOn == nil then self._ambientOn = true end   -- it was playing before the upgrade
+    end
+  end
+  if self._ambientOn == nil then self._ambientOn = false end
   self._presenter = false
   self._presenterSpecialOnly = hs.settings.get("klonk.presenterspecialonly") or false
 
@@ -1427,7 +1506,7 @@ function obj:start()
   self._menu = hs.menubar.new()
   self._menu:setMenu(function() return self:_menuItems() end)
   self:_load(self._set)
-  self:_playAmbient(hs.settings.get("klonk.ambient") or hs.settings.get("klonk.bed"))
+  self:_applyAmbient()   -- start the restored mix if the master is on and not muted
 
   -- Video desktop: restore last pick, keep Apple aerials linked, and re-render
   -- on screen-layout / battery changes so the clip tracks the live geometry.
@@ -1465,7 +1544,7 @@ function obj:stop()
     self._tapWatchTimer:stop()
     self._tapWatchTimer = nil
   end
-  if self._ambientSound then self._ambientSound:stop(); self._ambientSound = nil end
+  self:_stopAllAmbient()
   if self._wpChangeTimer then self._wpChangeTimer:stop(); self._wpChangeTimer = nil end
   self._wpApplyGeneration = self._wpApplyGeneration + 1
   if self._wpFadeTimer then self._wpFadeTimer:stop(); self._wpFadeTimer = nil end

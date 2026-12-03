@@ -220,8 +220,11 @@ for the graphical settings window:
 - **Live desktop:** turn animation on, choose a clip from a searchable thumbnail
   gallery, and set its playback speed. **More options** holds rotation, shuffle,
   battery pause, and Apple Aerial sync.
-- **Ambient sound:** turn background audio on, choose a soundscape, preview it,
-  and adjust its independent volume. Library and search options expand inline.
+- **Ambient sound:** build a background *mix* — check every soundscape you want
+  playing at once (waves and rain together, say), each with its own level. The
+  card's switch plays or pauses the whole mix; turning it off never hides the
+  checklist, so you can keep adjusting the mix while it is paused. Search and
+  filter narrow the list.
 - **Presenter mode:** its own card with a main switch; the **Shortcuts and
   special keys only** chip appears when it is on.
 - **Tools:** Klonk Studio, Apple Aerial downloads, and your media library folders.
@@ -619,9 +622,11 @@ set folder in `~/Music/Klonk/keyboard/<name>/`:
 
 ## Ambient sounds
 
-klonk can also play a **looping background soundscape** under your typing — pick
-one from the **Ambient sound** settings card (with its own volume). It now
-ships all ten ambience tracks from
+klonk can also play **looping background soundscapes** under your typing — check
+as many as you like on the **Ambient sound** settings card and they layer
+together, each at its own level (waves plus rain plus a fire, if that's your
+mood). The card's switch plays or pauses the whole mix without forgetting it. It
+now ships all ten ambience tracks from
 [Mechvibes DX](https://github.com/hainguyents13/mechvibes-dx/tree/main/assets/sounds):
 `chatter`, `cricket`, `fire`, `forest`, `ocean`, `rain`, `river`, `stream`,
 `thunderstorm`, and `wind`. The original CC0 ambient sounds remain available as
@@ -633,9 +638,12 @@ independent of the keystroke switch and resume across restarts. You can audition
 all bundled ambient sounds alongside the keyboard player on the
 [browser preview](https://giantravens.github.io/klonk/previews/gallery.html).
 
-**Scenes that never repeat.** A single short file loops audibly, so Klonk also
-plays *scenes*: `rainy-woods`, `campfire-night`, and `stormy-coast` layer three
-ambient sounds of different lengths, each looping on its own from a random point.
+**Scenes that never repeat.** The checklist layers whole sounds live; a *scene*
+is a pre-authored layering that also adds randomly-timed one-shot events, and it
+appears in the checklist as one entry you can tick alongside any other sound. A
+single short file loops audibly, so Klonk also plays *scenes*: `rainy-woods`,
+`campfire-night`, and `stormy-coast` layer three ambient sounds of different
+lengths, each looping on its own from a random point.
 They drift against each other, so the mix never lines up the same way twice. A
 scene is a small text file (`ambience.lua` documents the format), so write your
 own as `~/Music/Klonk/ambient/<name>.scene`:

@@ -14,6 +14,7 @@ progress{width:100%;height:8px;accent-color:var(--accent)}
 @media(prefers-color-scheme:dark) and (prefers-contrast:more){:root{--secondary:#ddd;--line:#aaa}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
 @media(max-width:580px){header{padding:34px 16px 0}main{padding:16px}.card-head{padding:16px}.body{padding:0 16px 16px}.row{flex-wrap:wrap}.row>label:first-child,.row>.row-label{width:100%}.gallery{grid-template-columns:repeat(2,minmax(0,1fr))}.brand p{display:none}.global{gap:5px}.icon{display:none}}
+#ambient-layers{display:flex;flex-direction:column;gap:2px;margin:6px 0 2px}.ambient-layer{display:flex;align-items:center;gap:12px;margin:0;padding:5px 0}.ambient-layer .layer-name{flex:none;width:150px;display:flex;align-items:center;gap:8px;color:var(--text);font-size:13px;overflow-wrap:anywhere}.ambient-layer .layer-name input{width:16px;height:16px;flex:none}.ambient-layer .slider{flex:1}.ambient-layer.off .layer-name{color:var(--secondary)}@media(max-width:580px){.ambient-layer{flex-wrap:wrap}.ambient-layer .layer-name{width:100%}}
 </style>
 <!-- MINI -->
 </head>
@@ -79,11 +80,12 @@ progress{width:100%;height:8px;accent-color:var(--accent)}
  </section>
  <section id="ambient-panel" role="tabpanel" aria-labelledby="tab-ambient" hidden>
   <section class="card" aria-labelledby="ambient-title">
-   <div class="card-head"><div class="icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M2 20l5.5-8.5 3.8 5.7L14 13l6.5 7z"/><path d="M17.5 9V3.6l4-1V8"/><circle cx="16.1" cy="9" r="1.4"/><circle cx="20.1" cy="8" r="1.4"/></svg></div><div class="copy"><h2 id="ambient-title">Ambient sound</h2><p>Set the mood with a background soundscape.</p><span id="ambient-summary" class="selected"></span></div><label class="toggle"><span id="ambient-on-label">Off</span><input id="ambientOn" type="checkbox" role="switch" aria-label="Ambient sound" aria-controls="ambient-body"></label></div>
-   <div id="ambient-body" class="body" hidden>
-    <div class="row"><label for="ambient">Soundscape</label><select id="ambient"></select><button id="preview-ambient">Try sound</button></div>
-    <div class="row"><label for="ambientVolume">Volume</label><div class="slider"><input id="ambientVolume" type="range" min="0" max="100" step="1"><output id="ambientVolume-value" for="ambientVolume"></output></div></div>
-    <details><summary>More options</summary><div class="browse"><input id="ambient-search" type="search" aria-label="Find an ambient sound" placeholder="Find a soundscape…"><select id="ambient-filter" aria-label="Ambient collection"><option value="">All sounds</option><option value="recent">Recently used</option><option value="bundled">Included</option><option value="personal">My library</option><option value="legacy">Other folders</option></select></div><div class="actions"><button data-folder="ambient">Add ambient sounds…</button></div></details>
+   <div class="card-head"><div class="icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M2 20l5.5-8.5 3.8 5.7L14 13l6.5 7z"/><path d="M17.5 9V3.6l4-1V8"/><circle cx="16.1" cy="9" r="1.4"/><circle cx="20.1" cy="8" r="1.4"/></svg></div><div class="copy"><h2 id="ambient-title">Ambient sound</h2><p>Layer soundscapes — rain and waves at once, each at its own level.</p><span id="ambient-summary" class="selected"></span></div><label class="toggle"><span id="ambient-on-label">Off</span><input id="ambientOn" type="checkbox" role="switch" aria-label="Play the ambient mix" aria-controls="ambient-body"></label></div>
+   <div id="ambient-body" class="body">
+    <p class="help">Check every sound you want in the mix; set each one's level on its own. The switch above plays or pauses the whole mix without losing your choices.</p>
+    <div class="browse"><input id="ambient-search" type="search" aria-label="Find an ambient sound" placeholder="Find a soundscape…"><select id="ambient-filter" aria-label="Ambient collection"><option value="">All sounds</option><option value="recent">Recently used</option><option value="bundled">Included</option><option value="personal">My library</option><option value="legacy">Other folders</option></select></div>
+    <div id="ambient-layers" role="group" aria-labelledby="ambient-title"></div>
+    <div class="actions"><button data-folder="ambient">Add ambient sounds…</button></div>
    </div>
    <div id="ambient-empty" class="body" hidden><div class="empty">Add a soundscape to get started.</div><div class="actions"><button data-folder="ambient">Add ambient sounds…</button></div></div>
   </section>
@@ -100,7 +102,7 @@ progress{width:100%;height:8px;accent-color:var(--accent)}
 <script>
 'use strict';
 const $=id=>document.getElementById(id);
-let state=null,catalog={sets:[],ambient:[],wallpapers:[],categories:[],speeds:[],cadences:[]},seq=0,page=0,galleryKey='',lastLibraryKey='';
+let state=null,catalog={sets:[],ambient:[],wallpapers:[],categories:[],speeds:[],cadences:[]},seq=0,page=0,galleryKey='',lastLibraryKey='',lastAmbientRowsKey='';
 const pending=new Map(),thumbnails=new Map(),requested=new Set();
 const names={bundled:'Included with Klonk',personal:'My library',legacy:'Other folders'};
 function nice(name){return String(name||'').replace(/^Aerial - /,'').replace(/\.(mp4|mov|m4v)$/i,'').replace(/[-_]/g,' ')}
@@ -309,19 +311,64 @@ function renderCatalog(){
  $('desktop').replaceChildren(...catalog.wallpapers.map(i=>option(i.name,i.title)));
  $('speed').replaceChildren(...catalog.speeds.map(i=>option(i.rate,i.title)));
  $('cadence').replaceChildren(...catalog.cadences.map(n=>option(n,n===0?'Keep this desktop':`Every ${n} minutes`)));
- populateSounds('keyboard');populateSounds('ambient');populateClickSets();galleryKey='';lastLibraryKey='';
+ populateSounds('keyboard');populateClickSets();galleryKey='';lastLibraryKey='';lastAmbientRowsKey='';
  const selectedIndex=filtered('desktop').findIndex(item=>item.name===state?.desktop);page=Math.max(0,Math.floor(selectedIndex/3));
+}
+// Ambient is a mix: one row per library sound, each a checkbox (in the mix or not)
+// and its own level. Rebuild only when the row set changes; otherwise sync values
+// in place so a live poll never stomps a slider the user is dragging.
+function ambientRow(item){
+ const name=item.name,mix=new Set(Array.isArray(state?.ambientMix)?state.ambientMix:[]),vols=state?.ambientVols||{};
+ const on=mix.has(name),vol=Math.round(((typeof vols[name]==='number')?vols[name]:.5)*100);
+ const row=document.createElement('div');row.className='ambient-layer'+(on?'':' off');row.dataset.name=name;
+ const lab=document.createElement('label');lab.className='layer-name';
+ const cb=document.createElement('input');cb.type='checkbox';cb.checked=on;cb.setAttribute('aria-label',nice(name));
+ cb.onchange=()=>send('ambientLayer',{name,on:cb.checked});
+ lab.append(cb,document.createTextNode(nice(name)));
+ const sl=document.createElement('div');sl.className='slider';
+ const range=document.createElement('input');range.type='range';range.min=0;range.max=100;range.step=1;range.value=vol;range.setAttribute('aria-label',nice(name)+' level');
+ const out=document.createElement('output');out.value=on?vol+'%':'off';
+ range.oninput=()=>{out.value=range.value+'%'};
+ range.onchange=()=>send('ambientLayerVolume',{name,volume:Number(range.value)/100});
+ sl.append(range,out);row.append(lab,sl);return row;
+}
+function populateAmbientLayers(){
+ const box=$('ambient-layers');if(!box)return;
+ const items=filtered('ambient');box.replaceChildren();
+ if(!items.length){const e=document.createElement('p');e.className='empty';e.textContent='No matching sounds.';box.append(e);return}
+ for(const item of items)box.append(ambientRow(item));
+}
+function syncAmbientLayers(){
+ const mix=new Set(Array.isArray(state?.ambientMix)?state.ambientMix:[]),vols=state?.ambientVols||{};
+ for(const row of $('ambient-layers').children){
+  const name=row.dataset?.name;if(!name)continue;
+  const cb=row.querySelector('input[type=checkbox]'),range=row.querySelector('input[type=range]'),out=row.querySelector('output');
+  if(!cb||!range||!out)continue;
+  const on=mix.has(name),vol=Math.round(((typeof vols[name]==='number')?vols[name]:.5)*100);
+  row.classList.toggle('off',!on);
+  if(document.activeElement!==cb)cb.checked=on;
+  if(document.activeElement!==range){range.value=vol;out.value=on?vol+'%':'off'}
+ }
 }
 function render(){
  if(!state)return;
  $('mute').textContent=state.muted?'Unmute all sounds':'Mute all sounds';$('mute').classList.toggle('primary',state.muted);$('muted-banner').hidden=!state.muted;
  $('stop-preview').hidden=!state.preview;
- for(const kind of ['keyboard','desktop','ambient']){
+ for(const kind of ['keyboard','desktop']){
   const on=state[kind+'On'];setCheck(kind+'On',on);setCheck('quick-'+kind,on);$(kind+'-on-label').textContent=on?'On':'Off';$(kind+'-body').hidden=!on;
   $(kind+'-summary').textContent=on?'':state[kind]?'Saved: '+(kind==='keyboard'?setTitle(state[kind]):nice(state[kind])):'Off — choose a '+(kind==='desktop'?'desktop':'sound')+' to get started';
  }
- const libraryKey=JSON.stringify([state.keyboard,state.ambient,state.recentSets,state.recentAmbient]);
- if(libraryKey!==lastLibraryKey){populateSounds('keyboard');populateSounds('ambient');lastLibraryKey=libraryKey}
+ // Ambient master: plays or pauses the whole mix. Off never hides the controls —
+ // only an empty library does — so the mix stays editable while paused.
+ {const on=state.ambientOn,mix=Array.isArray(state.ambientMix)?state.ambientMix:[];
+  setCheck('ambientOn',on);setCheck('quick-ambient',on);$('ambient-on-label').textContent=on?'On':'Off';
+  $('ambient-body').hidden=catalog.ambient.length===0;
+  $('ambient-summary').textContent=mix.length?mix.length+(mix.length>1?' sounds':' sound')+' in the mix'+(on?'':' — paused'):(catalog.ambient.length?'Pick a sound or two':'');
+  const rowsKey=JSON.stringify([filtered('ambient').map(i=>i.name),mix]);
+  if(rowsKey!==lastAmbientRowsKey){populateAmbientLayers();lastAmbientRowsKey=rowsKey}else syncAmbientLayers();
+ }
+ const libraryKey=JSON.stringify([state.keyboard,state.recentSets]);
+ if(libraryKey!==lastLibraryKey){populateSounds('keyboard');lastLibraryKey=libraryKey}
  for(const id of ['desktop','speed','cadence','clickSet'])setValue(id,state[id]);
  $('pattern-editor').hidden=!state.patternable;
  if(state.patternable&&!patternDirty&&document.activeElement!==$('pattern')){$('pattern').value=state.patternText||'';lintPattern()}
@@ -332,14 +379,14 @@ function render(){
  $('click-help').hidden=!borrowed;
  if(borrowed)$('click-help').textContent=setTitle(state.keyboard)+' plays from your typing, so clicks and scroll use '+setTitle(state.clickSource)+'.';
  setCheck('presenter',state.presenter);for(const id of CHIPS)$(id).setAttribute('aria-pressed',String(!!state[id]));
- for(const id of ['volume','ambientVolume']){const value=Math.round(state[id]*100);setValue(id,value);$(id+'-value').value=value+'%';$(id).setAttribute('aria-valuetext',value+' percent')}
+ for(const id of ['volume']){const value=Math.round(state[id]*100);setValue(id,value);$(id+'-value').value=value+'%';$(id).setAttribute('aria-valuetext',value+' percent')}
  $('battery-banner').hidden=!state.batteryPaused;$('motion-banner').hidden=!state.reduceMotion;
  $('desktop-empty').hidden=catalog.wallpapers.length>0;$('desktopOn').disabled=catalog.wallpapers.length===0;$('quick-desktop').disabled=catalog.wallpapers.length===0;
  $('ambient-empty').hidden=catalog.ambient.length>0;$('ambientOn').disabled=catalog.ambient.length===0;$('quick-ambient').disabled=catalog.ambient.length===0;
  $('keyboardOn').disabled=catalog.sets.length===0;$('quick-keyboard').disabled=catalog.sets.length===0;$('keyboard-empty').hidden=catalog.sets.length>0;
  $('presenter-label').textContent=state.presenter?'On':'Off';setCheck('quick-presenter',state.presenter);$('presenter-options').hidden=!state.presenter;
- $('preview-keyboard').disabled=!state.keyboard;$('preview-ambient').disabled=!state.ambient;
- for(const kind of ['keyboard','ambient'])$('preview-'+kind).textContent=state.preview===kind?'Stop preview':state.muted?'Unmute and try':'Try sound';
+ $('preview-keyboard').disabled=!state.keyboard;
+ for(const kind of ['keyboard'])$('preview-'+kind).textContent=state.preview===kind?'Stop preview':state.muted?'Unmute and try':'Try sound';
  renderGallery();renderAerials();
 }
 function size(b){return b>=1e9?(b/1e9).toFixed(1)+' GB':Math.round((b||0)/1e6)+' MB'}
@@ -390,14 +437,14 @@ for(const k in QUICK)$('quick-'+k).onchange=e=>send(QUICK[k],e.target.checked);
 $('all-on').onclick=()=>send('allOn');$('all-off').onclick=()=>send('allOff');
 $('pattern-editor').addEventListener('toggle',grooveTick);
 for(const id of CHIPS)$(id).onclick=()=>send(id,!state?.[id]);
-for(const id of ['keyboard','desktop','ambient','speed','cadence','clickSet'])$(id).onchange=e=>send(id,['speed','cadence'].includes(id)?Number(e.target.value):e.target.value);
-for(const id of ['volume','ambientVolume']){$(id).oninput=e=>{$(id+'-value').value=e.target.value+'%'};$(id).onchange=e=>send(id,Number(e.target.value)/100)}
+for(const id of ['keyboard','desktop','speed','cadence','clickSet'])$(id).onchange=e=>send(id,['speed','cadence'].includes(id)?Number(e.target.value):e.target.value);
+for(const id of ['volume']){$(id).oninput=e=>{$(id+'-value').value=e.target.value+'%'};$(id).onchange=e=>send(id,Number(e.target.value)/100)}
 $('pattern').oninput=()=>{patternDirty=true;lintPattern()};
 $('pattern').addEventListener('scroll',()=>{const h=$('pattern-hl');h.scrollTop=$('pattern').scrollTop;h.scrollLeft=$('pattern').scrollLeft});
 $('pattern-apply').onclick=()=>{if(lintPattern()){patternDirty=false;send('pattern',$('pattern').value)}};
 $('pattern-reset').onclick=()=>{patternDirty=false;send('pattern','')};
 $('mute').onclick=()=>send('mute',!state?.muted);$('stop-preview').onclick=()=>send('stopPreview');
-for(const kind of ['keyboard','ambient'])$('preview-'+kind).onclick=()=>send(state.preview===kind?'stopPreview':(state.muted?'unmutePreview':'preview')+(kind==='keyboard'?'Keyboard':'Ambient'),state[kind]);
+for(const kind of ['keyboard'])$('preview-'+kind).onclick=()=>send(state.preview===kind?'stopPreview':(state.muted?'unmutePreview':'preview')+'Keyboard',state[kind]);
 for(const id of ['shuffle','studio','recordedSounds'])$(id).onclick=()=>send(id);
 $('aerial-collection').onchange=e=>{if(e.target.value)send('aerialPlan',e.target.value);renderAerials()};
 $('aerial-download').onclick=()=>send('downloadAerials',$('aerial-collection').value);
@@ -405,7 +452,7 @@ $('aerial-cancel').onclick=()=>send('cancelAerials');
 $('refresh').onclick=()=>{requested.clear();thumbnails.clear();send('refresh')};
 document.querySelectorAll('[data-folder]').forEach(b=>b.onclick=()=>send('folder',b.dataset.folder));
 document.querySelectorAll('[data-sync]').forEach(b=>b.onclick=()=>send('syncAerials'));
-for(const kind of ['keyboard','ambient','desktop'])for(const suffix of ['search','filter'])$(kind+'-'+suffix).addEventListener(suffix==='search'?'input':'change',()=>{if(kind==='desktop'){page=0;galleryKey='';renderGallery()}else populateSounds(kind)});
+for(const kind of ['keyboard','ambient','desktop'])for(const suffix of ['search','filter'])$(kind+'-'+suffix).addEventListener(suffix==='search'?'input':'change',()=>{if(kind==='desktop'){page=0;galleryKey='';renderGallery()}else if(kind==='ambient'){lastAmbientRowsKey='';populateAmbientLayers()}else populateSounds(kind)});
 $('previous').onclick=()=>{page--;renderGallery()};$('next').onclick=()=>{page++;renderGallery()};
 for(const name of TABS){$('tab-'+name).onclick=()=>section(name);$('tab-'+name).onkeydown=e=>{const k=TABS.indexOf(name);const to={ArrowLeft:(k+TABS.length-1)%TABS.length,ArrowRight:(k+1)%TABS.length,Home:0,End:TABS.length-1}[e.key];if(to!==undefined){e.preventDefault();section(TABS[to]);$('tab-'+TABS[to]).focus()}}}
 send('ready');

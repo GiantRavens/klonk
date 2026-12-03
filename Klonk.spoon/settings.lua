@@ -83,9 +83,10 @@ return function(obj, resourceDir, options)
       clickSet = self._clickSet or "", clickSource = self._mouseSet or "",
       patternable = self._performer == "techno", patternText = "", patternCustom = false,
       keyboard = self._set or "", volume = self._vol,
-      ambientOn = self._ambient ~= nil,
-      ambient = self._ambient or hs.settings.get("klonk.lastambient") or self._recentAmbient[1] or "",
-      ambientVolume = self._ambientVol, desktopOn = self._wp ~= nil,
+      ambientOn = self._ambientOn,
+      ambientMix = self._ambientMix,     -- the sounds in the mix (checked), in order
+      ambientVols = self._ambientVols,   -- name -> level, kept even while unchecked
+      desktopOn = self._wp ~= nil,
       desktop = self._wp or hs.settings.get("klonk.lastwallpaper") or self._recentWallpapers[1] or "",
       speed = self._wpSpeed, cadence = self._wpChangeMinutes, battery = self._wpPauseBattery,
       reduceMotion = hs.screen and hs.screen.accessibilitySettings and hs.screen.accessibilitySettings().ReduceMotion or false,
@@ -111,10 +112,9 @@ return function(obj, resourceDir, options)
   function obj:_stopSettingsPreview()
     if self._settingsPreviewTimer then self._settingsPreviewTimer:stop(); self._settingsPreviewTimer = nil end
     if self._settingsPreviewSound then self._settingsPreviewSound:stop(); self._settingsPreviewSound = nil end
-    local wasPlaying = self._settingsPreviewKind ~= nil
     if self._settingsPreviewKind == "keyboard" and self._sustainOff then self:_sustainOff(0) end
     self._settingsPreviewKind, self._settingsPreviewName = nil, nil
-    if wasPlaying and self._ambient and not self._audioMuted then self:_playAmbient(self._ambient) end
+    self:_applyAmbient()   -- resume the mix a preview had stopped (no-op if nothing to resume)
   end
 
   function obj:_previewSettingsSound(kind, name, unmute)
@@ -127,9 +127,9 @@ return function(obj, resourceDir, options)
     local sound = self:_ambientPlayer(path, false)  -- plays a scene's layers too
     requireValue(sound ~= nil, "This sound could not be decoded.")
     if unmute then self:_setAudioMuted(false) end
-    if self._ambientSound then self._ambientSound:stop() end
+    self:_stopAllAmbient()
     self._settingsPreviewSound, self._settingsPreviewKind, self._settingsPreviewName = sound, kind, name
-    sound:volume(kind == "keyboard" and self._vol or self._ambientVol)
+    sound:volume(kind == "keyboard" and self._vol or self:_ambientVolFor(name))
     if not sound:play() then
       self:_stopSettingsPreview()
       error("The sound could not start playing. Check your audio output and try again.", 0)
@@ -178,7 +178,7 @@ return function(obj, resourceDir, options)
     local mouse = self._mousePool or {}
     self:_stopSettingsPreview()
     if unmute then self:_setAudioMuted(false) end
-    if self._ambientSound then self._ambientSound:stop() end
+    self:_stopAllAmbient()
     self._settingsPreviewKind, self._settingsPreviewName = "keyboard", name
     local warm = math.max(0, 2.0 - (hs.timer.secondsSinceEpoch() - (self._perfStartedAt or 0)))
     local i, lastDown = 0, 0
@@ -223,7 +223,7 @@ return function(obj, resourceDir, options)
     local steps = previewScript(self._keys or not any, self._mouse or not any, self._scroll or not any, brief)
     self:_stopSettingsPreview()
     if unmute then self:_setAudioMuted(false) end
-    if self._ambientSound then self._ambientSound:stop() end
+    self:_stopAllAmbient()
     self._settingsPreviewKind, self._settingsPreviewName = "keyboard", name
     local holds = name == self._set and self._sustainPath ~= nil
     local i = 0
@@ -268,16 +268,30 @@ return function(obj, resourceDir, options)
     end
   end
 
+  -- The master switch for the whole ambient mix. Turning it on with an empty mix
+  -- seeds one remembered sound so "on" always does something; it never clears the
+  -- mix when turned off (the checklist and per-layer levels stay for next time).
   function obj:_setAmbientEnabled(enabled)
     boolean(enabled)
     if enabled then
-      local name = firstAvailable(hs.settings.get("klonk.lastambient"), self._recentAmbient, self:_ambientSounds())
-      requireValue(name ~= nil, "Add an ambient sound to your library first.")
-      self:_playAmbient(name)
-      requireValue(self._ambient == name and (self._audioMuted or self._ambientSound ~= nil), "This ambient sound could not be played.")
+      if #self._ambientMix == 0 then
+        local name = firstAvailable(hs.settings.get("klonk.lastambient"), self._recentAmbient, self:_ambientSounds())
+        requireValue(name ~= nil, "Add an ambient sound to your library first.")
+        self._ambientMix = { name }
+        if self._ambientVols[name] == nil then self._ambientVols[name] = 0.5 end
+        self:_rememberRecent("_recentAmbient", "klonk.recentambient", name)
+        hs.settings.set("klonk.lastambient", name)
+      end
+      self._ambientOn = true
+      self:_applyAmbient()
+      if not (self._audioMuted or next(self._ambientPlayers) ~= nil) then
+        self._ambientOn = false; self:_applyAmbient()   -- nothing could play; don't leave the master stuck on
+        error("This ambient sound could not be played.", 0)
+      end
     else
-      if self._ambient then hs.settings.set("klonk.lastambient", self._ambient) end
-      self:_playAmbient(nil)
+      if self._ambientMix[1] then hs.settings.set("klonk.lastambient", self._ambientMix[1]) end
+      self._ambientOn = false
+      self:_applyAmbient()
     end
   end
 
@@ -302,7 +316,7 @@ return function(obj, resourceDir, options)
       self:_setAudioMuted(false)
       self._on = true
       local skipped = {}
-      if not self._ambient then
+      if not self._ambientOn then
         if not pcall(function() self:_setAmbientEnabled(true) end) then skipped[#skipped + 1] = "ambient" end
       end
       if not self._wp then
@@ -312,7 +326,7 @@ return function(obj, resourceDir, options)
         or ("On, except " .. table.concat(skipped, " and ") .. " — that library is empty.")
     elseif action == "allOff" then
       self._on = false; self:_stopKeyboardAudio()
-      if self._ambient then self:_setAmbientEnabled(false) end
+      if self._ambientOn then self:_setAmbientEnabled(false) end
       if self._wp then self:_setDesktopEnabled(false) end
       if self._presenter then self:togglePresenter() end
       self._settingsNotice = "Everything is off."
@@ -345,16 +359,18 @@ return function(obj, resourceDir, options)
       self:_loadMouse()
       self:_auditionClicks()
     elseif action == "ambientOn" then self:_setAmbientEnabled(value)
-    elseif action == "ambient" then
-      choice(value, self:_ambientSounds())
-      hs.settings.set("klonk.lastambient", value)
-      if self._ambient then
-        self:_playAmbient(value)
-        requireValue(self._ambient == value and (self._audioMuted or self._ambientSound ~= nil), "This ambient sound could not be played.")
+    elseif action == "ambientLayer" then
+      requireValue(type(value) == "table" and type(value.name) == "string", "Choose an ambient sound.")
+      choice(value.name, self:_ambientSounds())
+      requireValue(type(value.on) == "boolean", "Expected an on/off value")
+      self:_setAmbientMember(value.name, value.on)
+      if value.on and self._ambientOn and not self._audioMuted then
+        requireValue(self._ambientPlayers[value.name] ~= nil, "This ambient sound could not be played.")
       end
-    elseif action == "ambientVolume" then
-      self._ambientVol = volume(value)
-      if self._ambientSound then self._ambientSound:volume(self._ambientVol) end
+    elseif action == "ambientLayerVolume" then
+      requireValue(type(value) == "table" and type(value.name) == "string", "Choose an ambient sound.")
+      choice(value.name, self:_ambientSounds())
+      self:_setAmbientLayerVolume(value.name, volume(value.volume))
     elseif action == "desktopOn" then self:_setDesktopEnabled(value)
     elseif action == "desktop" then
       choice(value, self:_wallpapers()); hs.settings.set("klonk.lastwallpaper", value)

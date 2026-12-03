@@ -13,14 +13,25 @@ function k:_refresh() end
 function k:_sets() return {'quiet','loud'} end
 function k:_ambientSounds() return {'rain','wind'} end
 function k:_wallpapers() return {'forest.mov','sea.mp4'} end
-function k:_playAmbient(name) self._ambient=name;self._ambientSound=name and {stop=function() stopped=stopped+1 end} or nil;resumed=resumed+1 end
+function k:_ambientFile(name) return '/amb/'..name end
+function k:_ambientPlayer(_) return {stop=function() stopped=stopped+1 end,volume=function() end,play=function() return true end} end
 function k:_setWallpaper(name) self._wp=name end
 function k:_load(name) self._set=name end
 k._set='quiet'; k._recentAmbient={'rain'};k._recentWallpapers={'forest.mov'}
-k:_settingsAction('ambientOn',true);same(k._ambient,'rain','ambient restores recent')
-k:_settingsAction('ambientOn',false);same(k._ambient,nil,'ambient off');same(saved['klonk.lastambient'],'rain','remembers ambient')
-k:_settingsAction('ambient','wind');same(k._ambient,nil,'selection while off stays off')
-k:_settingsAction('ambientOn',true);same(k._ambient,'wind','ambient restores saved choice')
+-- Ambient is a layered mix: the master seeds a remembered sound, extra sounds
+-- layer in and play at the same time, each with its own level, and master off
+-- keeps the mix for next time.
+k:_settingsAction('ambientOn',true)
+same(k._ambientOn,true,'ambient master on');same(k._ambientMix[1],'rain','on seeds a remembered sound');same(k._ambientPlayers.rain~=nil,true,'seeded layer plays')
+k:_settingsAction('ambientLayer',{name='wind',on=true})
+same(#k._ambientMix,2,'second sound layers in');same(k._ambientPlayers.wind~=nil,true,'both layers play together');same(k._ambientPlayers.rain~=nil,true,'first layer keeps playing')
+k:_settingsAction('ambientLayerVolume',{name='wind',volume=.3});same(k._ambientVols.wind,.3,'per-layer volume reaches the engine')
+k:_settingsAction('ambientLayer',{name='wind',on=false});same(k._ambientPlayers.wind,nil,'unchecked layer stops');same(#k._ambientMix,1,'unchecked layer leaves the mix')
+rejects('ambientLayer',{name='nope',on=true});rejects('ambientLayer',{name='rain',on='yes'})
+k:_settingsAction('ambientOn',false)
+same(k._ambientOn,false,'ambient master off');same(next(k._ambientPlayers),nil,'master off stops every layer')
+same(#k._ambientMix,1,'master off keeps the mix');same(saved['klonk.lastambient'],'rain','remembers a sound')
+k:_settingsAction('ambientOn',true);same(k._ambientMix[1],'rain','re-enable restores the mix');same(k._ambientPlayers.rain~=nil,true,'re-enable resumes playback')
 k:_settingsAction('desktopOn',true);same(k._wp,'forest.mov','desktop restores recent')
 k:_settingsAction('desktopOn',false);same(k._wp,nil,'desktop off');same(saved['klonk.lastwallpaper'],'forest.mov','remembers desktop')
 k:_settingsAction('desktop','sea.mp4');same(k._wp,nil,'desktop choice stays off')
@@ -29,24 +40,25 @@ k._pool={down={{copies={{stop=function() stopped=stopped+1 end,volume=function()
 k._audioQueue={{'queued'}};k._settingsPreviewSound={stop=function() stopped=stopped+1 end};k._settingsPreviewKind='keyboard'
 k:_setAudioMuted(true)
 same(k._audioMuted,true,'master mute');same(#k._audioQueue,0,'mute clears queued voices')
-same(k._settingsPreviewSound,nil,'mute stops preview');same(k._ambient,'wind','mute keeps ambient selection');same(k._set,'quiet','mute keeps keyboard selection');same(k._wp,'sea.mp4','mute keeps desktop')
+same(k._settingsPreviewSound,nil,'mute stops preview');same(k._ambientMix[1],'rain','mute keeps the ambient mix');same(k._set,'quiet','mute keeps keyboard selection');same(k._wp,'sea.mp4','mute keeps desktop')
 same(stopped>=3,true,'mute stops active voices, preview and ambient')
-k:_setAudioMuted(false);same(k._ambient,'wind','unmute restores ambient');same(k._ambientSound~=nil,true,'unmute starts ambient')
+k:_setAudioMuted(false);same(k._ambientMix[1],'rain','unmute keeps the mix');same(k._ambientPlayers.rain~=nil,true,'unmute resumes the mix')
 k:_settingsAction('volume',.42);same(k._vol,.42,'continuous volume')
 rejects('volume',-1);rejects('volume',2);rejects('volume','0.5');rejects('volume',0/0)
 rejects('keyboard','../outside');rejects('keyboardOn','false');rejects('speed',99);rejects('cadence',7);rejects('folder','arbitrary');rejects('unknown',true)
 same(k._set,'quiet','invalid set preserved');same(k._vol,.42,'invalid volume preserved')
 function k:_ambientSounds() return {} end
 function k:_wallpapers() return {} end
-k._ambient=nil;k._wp=nil
+k._ambientMix={};k._ambientOn=false;k._ambientPlayers={};k._wp=nil
 rejects('ambientOn',true);rejects('desktopOn',true)
-same(k._ambient,nil,'empty ambient stays off');same(k._wp,nil,'empty desktop stays off')
+same(k._ambientOn,false,'empty ambient stays off');same(k._wp,nil,'empty desktop stays off')
 local menu=k:_menuItems()
 for _,item in ipairs(menu) do same(item.menu,nil,'menu is flat') end
 same(menu[1].title,'Settings…','settings first')
 -- Closing previews resumes ambience without changing saved settings.
-k._ambient='wind';k._settingsPreviewKind='ambient';k._settingsPreviewSound={stop=function() end}
-local before=resumed;k:_stopSettingsPreview();same(resumed,before+1,'preview cleanup resumes ambient')
+k._ambientMix={'rain'};k._ambientOn=true;k._ambientPlayers={};k._audioMuted=false
+k._settingsPreviewKind='ambient';k._settingsPreviewSound={stop=function() end}
+k:_stopSettingsPreview();same(k._ambientPlayers.rain~=nil,true,'preview cleanup resumes the mix')
 -- Keys, clicks, and scroll are independent channels under the card switch.
 for _,id in ipairs({'keys','mouse','scroll'}) do
   k:_settingsAction(id,false);same(k['_'..id],false,id..' off');k:_settingsAction(id,true);same(k['_'..id],true,id..' on');rejects(id,'off')
@@ -57,18 +69,20 @@ same(k:_settingsState().scroll,true,'state reports scroll')
 function k:togglePresenter() self._presenter=not self._presenter end
 function k:_ambientSounds() return {'rain'} end
 function k:_wallpapers() return {'forest.mov'} end
+k._ambientMix={};k._ambientOn=false;k._ambientPlayers={}
 k._on=true;k._presenter=true;k:_settingsAction('ambientOn',true);k:_settingsAction('desktopOn',true)
 k:_settingsAction('allOff')
-same(k._on,false,'all off silences the keyboard');same(k._ambient,nil,'all off stops ambient')
+same(k._on,false,'all off silences the keyboard');same(k._ambientOn,false,'all off stops ambient')
 same(k._wp,nil,'all off stops the desktop');same(k._presenter,false,'all off ends presenter mode')
 k._audioMuted=true
 k:_settingsAction('allOn')
 same(k._on,true,'all on enables the keyboard');same(k._audioMuted,false,'all on unmutes')
-same(k._ambient~=nil,true,'all on starts ambient');same(k._wp~=nil,true,'all on starts a desktop')
+same(k._ambientOn,true,'all on starts ambient');same(k._wp~=nil,true,'all on starts a desktop')
 same(k._presenter,false,'all on leaves presenter off')
 function k:_ambientSounds() return {} end
+k._ambientMix={};k._ambientOn=false;k._ambientPlayers={}
 k:_settingsAction('allOff');k:_settingsAction('allOn')
-same(k._on,true,'all on survives an empty ambient library');same(k._ambient,nil,'empty ambient library stays off')
+same(k._on,true,'all on survives an empty ambient library');same(k._ambientOn,false,'empty ambient library stays off')
 k:_settingsAction('allOff')
 function k:_wallpapers() return {} end
 -- Keyboard preview performs a stream of inputs through the real voice pools.
