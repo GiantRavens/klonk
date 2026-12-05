@@ -471,8 +471,9 @@ def hs_eval(lua):
 def engine_state():
     ok, out = hs_eval(
         'local K = spoon and spoon.Klonk; if not K then return "null" end; '
-        'return hs.json.encode({set=K._set, ambient=K._ambient, on=K._on, '
-        'mouse=K._mouse, vol=K._vol, ambientvol=K._ambientVol})')
+        'local mix = K._ambientOn and K._ambientMix or {}; '
+        'return hs.json.encode({set=K._set, ambient=#mix > 0 and table.concat(mix, " + ") or nil, '
+        'on=K._on, mouse=K._mouse, vol=K._vol})')
     if not ok:
         return None, out
     try:
@@ -599,9 +600,10 @@ class Handler(BaseHTTPRequestHandler):
             ambient = req["ambient"]
             if ambient is not None and (not safe_name(ambient) or ambient not in scan_ambient()):
                 return self._send(400, {"error": "unknown ambient sound"})
-            arg = lua_str(ambient) if ambient else "nil"
-            ok, out = hs_eval(
-                "spoon.Klonk:_playAmbient(%s); spoon.Klonk:_refresh(); return 'ok'" % arg)
+            # Ambient is a mix since Klonk 2.6: a sound joins it, "none" pauses it.
+            call = ("spoon.Klonk:_setAmbientMember(%s, true)" % lua_str(ambient) if ambient
+                    else "spoon.Klonk:_setAmbientEnabled(false)")
+            ok, out = hs_eval(call + "; spoon.Klonk:_refresh(); return 'ok'")
             results["ambient"] = {"ok": ok, "detail": out}
         if not results:
             return self._send(400, {"error": "nothing to apply (send set and/or ambient)"})

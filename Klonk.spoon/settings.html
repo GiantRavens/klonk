@@ -32,6 +32,7 @@ progress{width:100%;height:8px;accent-color:var(--accent)}
 </header>
 <main>
  <div id="muted-banner" class="banner" hidden>All sounds are muted. Your sound choices and volumes are saved. Live desktops keep playing.</div>
+ <div id="stale-banner" class="banner" hidden>Klonk was updated after Hammerspoon loaded it, so some controls here will not work yet. <button id="reload">Reload Klonk</button></div>
  <div id="status" class="status" role="status" aria-live="polite">Connecting to Klonk…</div>
  <section id="keyboard-panel" role="tabpanel" aria-labelledby="tab-keyboard">
   <section class="card" aria-labelledby="keyboard-title">
@@ -352,7 +353,7 @@ function syncAmbientLayers(){
 }
 function render(){
  if(!state)return;
- $('mute').textContent=state.muted?'Unmute all sounds':'Mute all sounds';$('mute').classList.toggle('primary',state.muted);$('muted-banner').hidden=!state.muted;
+ $('mute').textContent=state.muted?'Unmute all sounds':'Mute all sounds';$('mute').classList.toggle('primary',state.muted);$('muted-banner').hidden=!state.muted;$('stale-banner').hidden=!state.stale;
  $('stop-preview').hidden=!state.preview;
  for(const kind of ['keyboard','desktop']){
   const on=state[kind+'On'];setCheck(kind+'On',on);setCheck('quick-'+kind,on);$(kind+'-on-label').textContent=on?'On':'Off';$(kind+'-body').hidden=!on;
@@ -445,7 +446,7 @@ $('pattern-apply').onclick=()=>{if(lintPattern()){patternDirty=false;send('patte
 $('pattern-reset').onclick=()=>{patternDirty=false;send('pattern','')};
 $('mute').onclick=()=>send('mute',!state?.muted);$('stop-preview').onclick=()=>send('stopPreview');
 for(const kind of ['keyboard'])$('preview-'+kind).onclick=()=>send(state.preview===kind?'stopPreview':(state.muted?'unmutePreview':'preview')+'Keyboard',state[kind]);
-for(const id of ['shuffle','studio','recordedSounds'])$(id).onclick=()=>send(id);
+for(const id of ['shuffle','studio','recordedSounds','reload'])$(id).onclick=()=>send(id);
 $('aerial-collection').onchange=e=>{if(e.target.value)send('aerialPlan',e.target.value);renderAerials()};
 $('aerial-download').onclick=()=>send('downloadAerials',$('aerial-collection').value);
 $('aerial-cancel').onclick=()=>send('cancelAerials');

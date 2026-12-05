@@ -10,8 +10,12 @@ The checks come in two tiers.
 
 **Tier 1** runs on any Mac and needs nothing but the repository and a
 standalone `lua`. It confirms that the Spoon is present and declares a version,
-counts the keyboard sound sets and ambient sounds, and runs the presenter unit
-test.
+counts the keyboard sound sets and ambient sounds, and runs the unit tests in
+`tests/`. One of them, `ambient_mix_test.lua`, adds every bundled ambient sound
+to the mix one at a time and checks that each one plays while the others keep
+playing. Another, `settings_actions_test.js`, needs `node`: it operates the
+Settings page and checks that Klonk has a handler for every action the page can
+send.
 
 **Tier 2** tests klonk the way a user meets it. It follows the documented
 install steps, copying the Spoon into `~/.hammerspoon/Spoons/`, then restarts

@@ -21,6 +21,23 @@ return function(obj, resourceDir, options)
   end
   local function quote(s) return "'" .. s:gsub("'", "'\\''") .. "'" end
 
+  -- Hammerspoon keeps this Lua in memory until it reloads, but the Settings
+  -- window reads settings.html from disk each time it opens. After an update
+  -- the page can therefore be newer than the code answering it, and its new
+  -- controls fail with "Unknown settings action". Remember what the source
+  -- files looked like at load; Settings offers a reload once they differ.
+  local SOURCES = { "init.lua", "settings.lua", "ambience.lua", "aerials.lua", "performer.lua" }
+  local function sourceStamp()
+    if not (hs.fs and hs.fs.attributes) then return "" end
+    local parts = {}
+    for _, name in ipairs(SOURCES) do
+      parts[#parts + 1] = tostring(hs.fs.attributes(resourceDir .. name, "modification"))
+    end
+    return table.concat(parts, ":")
+  end
+  local loadedStamp = sourceStamp()
+  function obj:_sourceChanged() return sourceStamp() ~= loadedStamp end
+
   -- A keyboard preview is a short performance, not one sample: a typed phrase
   -- with a correction and Return, then clicks and scroll ticks for the channels
   -- that are on. Each step is { seconds after the previous step, pool keys }.
@@ -95,6 +112,7 @@ return function(obj, resourceDir, options)
       preview = self._settingsPreviewKind or "", previewName = self._settingsPreviewName or "",
       aerials = self:_aerialStatus(),
       recentSets = self._recentSets, recentAmbient = self._recentAmbient, recentWallpapers = self._recentWallpapers,
+      stale = self:_sourceChanged(),   -- Klonk changed on disk since Hammerspoon loaded it
     }
     if state.patternable then state.patternText, state.patternCustom = self:_patternText(self._set) end
     state.patternText = state.patternText or ""
@@ -423,7 +441,18 @@ return function(obj, resourceDir, options)
       local _, ok = hs.execute("/usr/bin/open " .. quote(folders[value]))
       requireValue(ok, "The library folder could not be opened.")
     elseif action == "recordedSounds" then hs.urlevent.openURL("https://github.com/giantravens/klonk#real-recorded-keyboards")
-    else error("Unknown settings action", 0) end
+    elseif action == "reload" then
+      hs.printf("klonk settings event=reload reason=%s", self:_sourceChanged() and "source-changed" or "requested")
+      self._settingsNotice = "Reloading Klonk…"
+      self._reloadTimer = hs.timer.doAfter(0.3, function() hs.reload() end)
+    else
+      -- A page newer than this code is the usual cause: say so, and how to fix it.
+      local stale = self:_sourceChanged()
+      hs.printf("klonk settings event=unknown-action name=%s class=%s",
+        tostring(action):gsub("[^%w]", ""), stale and "stale-code" or "unhandled")
+      error(stale and "Klonk was updated after Hammerspoon loaded it. Reload Klonk to use this control."
+        or "Unknown settings action", 0)
+    end
     self:_refresh()
     return false
   end

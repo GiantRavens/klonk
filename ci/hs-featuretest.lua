@@ -47,6 +47,33 @@ _G._klonkT.main = hs.timer.doAfter(0.5, function()
   emit("SOUND_PLAY", "UNVERIFIABLE", "sound files inventoried in Tier 1; playback needs a real audio endpoint (VF guest crashes on play)")
   emit("AMBIENT", "UNVERIFIABLE", "ambient playback needs a real audio endpoint; not verifiable in VF guest")
 
+  -- The ambient mix inside the real Hammerspoon: add two library sounds through
+  -- the same dispatcher the Settings page calls and expect two live layers.
+  -- The players are silent stand-ins, because real playback crashes this guest.
+  local mixOk, mixDetail = pcall(function()
+    local names = K:_ambientSounds()
+    assert(#names >= 2, "fewer than two ambient sounds installed")
+    local realPlayer, keep = K._ambientPlayer, { K._ambientOn, K._ambientMix, K._ambientVols, K._audioMuted }
+    K._ambientPlayer = function() return { play = function() return true end, stop = function() end, volume = function() end } end
+    K._ambientOn, K._ambientMix, K._ambientVols, K._audioMuted = false, {}, {}, false
+    local ok, err = pcall(function()
+      K:_settingsAction("ambientLayer", { name = names[1], on = true })
+      K:_settingsAction("ambientLayer", { name = names[2], on = true })
+      assert(K._ambientPlayers[names[1]] and K._ambientPlayers[names[2]], "two sounds added, but not both are playing")
+      K:_settingsAction("ambientLayerVolume", { name = names[2], volume = 0.3 })
+      K:_settingsAction("ambientLayer", { name = names[1], on = false })
+      assert(K._ambientPlayers[names[1]] == nil and K._ambientPlayers[names[2]], "removing one sound disturbed the other")
+      K:_settingsAction("ambientOn", false)
+      assert(next(K._ambientPlayers) == nil, "master off left a sound playing")
+    end)
+    K._ambientPlayer = realPlayer
+    K._ambientOn, K._ambientMix, K._ambientVols, K._audioMuted = keep[1], keep[2], keep[3], keep[4]
+    K:_applyAmbient(); K:_refresh()
+    if not ok then error(err, 0) end
+    return names[1] .. " + " .. names[2]
+  end)
+  emit("AMBIENT_MIX", P(mixOk), mixOk and ("two sounds layer through the settings dispatcher: " .. tostring(mixDetail)) or tostring(mixDetail))
+
   -- video-desktop substrate: hs.webview below the icon layer
   local wv, wvOk = nil, false
   wvOk = pcall(function()

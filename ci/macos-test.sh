@@ -3,7 +3,7 @@
 #
 # Two tiers:
 #   Tier 1 (headless, GitHub-Actions-safe): structure, sound-set inventory,
-#           the dependency-free presenter unit test.
+#           the dependency-free unit tests (lua) and the settings page test (node).
 #   Tier 2 (needs the GUI Hammerspoon; VM only): follow the DOCUMENTED install
 #           steps, then exercise real features via the running Hammerspoon.
 #
@@ -40,15 +40,31 @@ nsets=$(find Klonk.spoon/sounds -maxdepth 1 -type d -mindepth 1 2>/dev/null | wc
 namb=$(find Klonk.spoon/ambient -maxdepth 1 -type f \( -name '*.mp3' -o -name '*.wav' \) 2>/dev/null | wc -l | tr -d ' ')
 [ "$namb" -gt 0 ] && pass "ambient sounds: $namb" || fail "no ambient sounds found"
 
-# presenter unit test (dependency-free; needs a standalone lua interpreter)
+# Unit tests (dependency-free; they need a standalone lua interpreter). The
+# ambient mix test layers every bundled ambient sound through the real settings
+# dispatcher and mix engine, with only Hammerspoon itself stubbed.
 if command -v lua >/dev/null 2>&1; then
-  if out=$(lua tests/presenter_test.lua 2>&1) && echo "$out" | grep -q "passed"; then
-    pass "presenter unit test: $(echo "$out" | tail -1)"
+  for t in presenter ambience ambient_mix settings; do
+    if out=$(lua "tests/${t}_test.lua" 2>&1) && echo "$out" | grep -q "passed"; then
+      pass "${t} unit test: $(echo "$out" | grep 'passed' | tail -1)"
+    else
+      fail "${t} unit test: $(echo "$out" | grep -v '^[[:space:]]' | tail -1)"
+    fi
+  done
+else
+  unv "lua unit tests skipped (no standalone 'lua'; install via brew for CI)"
+fi
+
+# The Settings page and the Lua dispatcher must agree on action names: a page
+# that sends a name settings.lua does not handle shows "Unknown settings action".
+if command -v node >/dev/null 2>&1; then
+  if out=$(node tests/settings_actions_test.js 2>&1) && echo "$out" | grep -q "passed"; then
+    pass "settings page actions: $(echo "$out" | grep 'passed' | tail -1)"
   else
-    fail "presenter unit test: $(echo "$out" | tail -1)"
+    fail "settings page actions: $(echo "$out" | grep -m1 'Error')"
   fi
 else
-  unv "presenter unit test skipped (no standalone 'lua'; install via brew for CI)"
+  unv "settings page action test skipped (no 'node')"
 fi
 
 # ---------- Tier 2: live Hammerspoon feature manifest ----------
